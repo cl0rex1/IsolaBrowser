@@ -1,0 +1,136 @@
+name: Build SideStore IPA & Run Isolation Tests
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select available iOS Simulator
+        id: sim
+        run: |
+          SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          candidates = []
+          for runtime, devs in data.items():
+              if 'iOS' in runtime:
+                  for d in devs:
+                      if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                          candidates.append((runtime, d['udid'], d['name']))
+          candidates.sort(reverse=True)
+          print(candidates[0][1] if candidates else '')
+          ")
+          echo "Selected Simulator UDID: $SIM_ID"
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run Isolation Unit Tests on iOS Simulator
+        run: |
+          xcodebuild test \
+            -project IsolaBrowser.xcodeproj \
+            -scheme IsolaBrowser \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Unsigned Release App for iOS (SideStore)
+        run: |
+          xcodebuild build \
+            -project IsolaBrowser.xcodeproj \
+            -scheme IsolaBrowser \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package SideStore-Ready IPA
+        id: ipa
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/IsolaBrowser.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+
+          # Clean any partial signature so SideStore signs cleanly with the user's Apple ID
+          rm -rf "$APP_PATH/_CodeSignature"
+
+          rm -rf Payload IsolaBrowser.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry IsolaBrowser.ipa Payload
+
+          IPA_SIZE=$(stat -f%z IsolaBrowser.ipa)
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          echo "size=$IPA_SIZE" >> "$GITHUB_OUTPUT"
+          echo "date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
+          echo "Packaged IsolaBrowser.ipa ($IPA_SIZE bytes)"
+
+      - name: Generate SideStore / AltStore Source JSON
+        run: |
+          cat <<EOF > sidestore-source.json
+          {
+            "name": "Isola Browser",
+            "identifier": "com.isola.browser.source",
+            "subtitle": "Per-tab isolated incognito browser for iOS",
+            "description": "Every new tab runs inside a completely separate RAM-only WKWebsiteDataStore.nonPersistent() incognito profile.",
+            "iconURL": "https://raw.githubusercontent.com/${{ github.repository }}/main/IsolaBrowser/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+            "tintColor": "#59C7FA",
+            "apps": [
+              {
+                "name": "Isola",
+                "bundleIdentifier": "com.isola.browser",
+                "developerName": "${{ github.repository_owner }}",
+                "subtitle": "Unique incognito profile for every tab",
+                "localizedDescription": "Pure private iOS browser where each tab has its own isolated RAM-only incognito profile (cookies, localStorage, IndexedDB, cache never mix across tabs). Includes 1-tap open-in-new-tab, anti-overlay bypass, native AVPlayer, and WebKit tracker blocker.",
+                "iconURL": "https://raw.githubusercontent.com/${{ github.repository }}/main/IsolaBrowser/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+                "tintColor": "#59C7FA",
+                "versions": [
+                  {
+                    "version": "1.0.0",
+                    "buildVersion": "${{ github.run_number }}",
+                    "date": "${{ steps.ipa.outputs.date }}",
+                    "localizedDescription": "Per-tab isolated incognito profiles, 1-tap open current page in new tab, anti-overlay bypass, native AVPlayer, and turbo tracker blocking.",
+                    "downloadURL": "https://github.com/${{ github.repository }}/releases/download/latest/IsolaBrowser.ipa",
+                    "size": ${{ steps.ipa.outputs.size }},
+                    "minOSVersion": "16.0"
+                  }
+                ],
+                "appPermissions": {
+                  "entitlements": [],
+                  "privacy": {}
+                }
+              }
+            ]
+          }
+          EOF
+
+      - name: Upload SideStore IPA & Source JSON Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IsolaBrowser-SideStore
+          path: |
+            IsolaBrowser.ipa
+            sidestore-source.json
+
+      - name: Publish GitHub Release for SideStore
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest IsolaBrowser.ipa sidestore-source.json --clobber
+          else
+            gh release create latest IsolaBrowser.ipa sidestore-source.json \
+              --title "Isola Browser (SideStore Ready)" \
+              --notes "Unsigned iOS IPA ready for SideStore / AltStore. Every tab runs in its own isolated non-persistent incognito profile."
+          fi

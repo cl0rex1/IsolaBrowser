@@ -1,0 +1,454 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B00000010000000000000001 /* IsolaBrowserApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000010000000000000001 /* IsolaBrowserApp.swift */; };
+		B00000020000000000000001 /* PrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000020000000000000001 /* PrivacySettings.swift */; };
+		B00000030000000000000001 /* ProfileIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000030000000000000001 /* ProfileIdentity.swift */; };
+		B00000040000000000000001 /* BrowserTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000040000000000000001 /* BrowserTab.swift */; };
+		B00000050000000000000001 /* TrackerBlocker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000050000000000000001 /* TrackerBlocker.swift */; };
+		B00000060000000000000001 /* IsolationTestPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000060000000000000001 /* IsolationTestPage.swift */; };
+		B00000070000000000000001 /* TabManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000070000000000000001 /* TabManager.swift */; };
+		B00000080000000000000001 /* BrowserRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000080000000000000001 /* BrowserRootView.swift */; };
+		B00000090000000000000001 /* WebViewContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000090000000000000001 /* WebViewContainer.swift */; };
+		B00000100000000000000001 /* StartPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000100000000000000001 /* StartPageView.swift */; };
+		B00000110000000000000001 /* BottomToolbarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000110000000000000001 /* BottomToolbarView.swift */; };
+		B00000120000000000000001 /* TabSwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000120000000000000001 /* TabSwitcherView.swift */; };
+		B00000130000000000000001 /* ProfileInspectorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000130000000000000001 /* ProfileInspectorSheet.swift */; };
+		B00000140000000000000001 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000140000000000000001 /* SettingsSheet.swift */; };
+		B00000150000000000000001 /* PrivacyShieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000150000000000000001 /* PrivacyShieldView.swift */; };
+		B00000160000000000000001 /* FindInPageBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000160000000000000001 /* FindInPageBar.swift */; };
+		B00000170000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00000170000000000000001 /* Assets.xcassets */; };
+		B00000180000000000000001 /* IsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000190000000000000001 /* IsolationTests.swift */; };
+		B00000190000000000000001 /* OverlayBypassScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000220000000000000001 /* OverlayBypassScript.swift */; };
+		B00000200000000000000001 /* NativeVideoPlayerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000230000000000000001 /* NativeVideoPlayerSheet.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D00000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E00000010000000000000001;
+			remoteInfo = IsolaBrowser;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		F00000010000000000000001 /* IsolaBrowserApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolaBrowserApp.swift; sourceTree = "<group>"; };
+		F00000020000000000000001 /* PrivacySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacySettings.swift; sourceTree = "<group>"; };
+		F00000030000000000000001 /* ProfileIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileIdentity.swift; sourceTree = "<group>"; };
+		F00000040000000000000001 /* BrowserTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserTab.swift; sourceTree = "<group>"; };
+		F00000050000000000000001 /* TrackerBlocker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerBlocker.swift; sourceTree = "<group>"; };
+		F00000060000000000000001 /* IsolationTestPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolationTestPage.swift; sourceTree = "<group>"; };
+		F00000070000000000000001 /* TabManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabManager.swift; sourceTree = "<group>"; };
+		F00000080000000000000001 /* BrowserRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserRootView.swift; sourceTree = "<group>"; };
+		F00000090000000000000001 /* WebViewContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewContainer.swift; sourceTree = "<group>"; };
+		F00000100000000000000001 /* StartPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartPageView.swift; sourceTree = "<group>"; };
+		F00000110000000000000001 /* BottomToolbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomToolbarView.swift; sourceTree = "<group>"; };
+		F00000120000000000000001 /* TabSwitcherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabSwitcherView.swift; sourceTree = "<group>"; };
+		F00000130000000000000001 /* ProfileInspectorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileInspectorSheet.swift; sourceTree = "<group>"; };
+		F00000140000000000000001 /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
+		F00000150000000000000001 /* PrivacyShieldView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShieldView.swift; sourceTree = "<group>"; };
+		F00000160000000000000001 /* FindInPageBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindInPageBar.swift; sourceTree = "<group>"; };
+		F00000170000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F00000180000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F00000190000000000000001 /* IsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolationTests.swift; sourceTree = "<group>"; };
+		F00000200000000000000001 /* IsolaBrowser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IsolaBrowser.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00000210000000000000001 /* IsolaBrowserTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IsolaBrowserTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00000220000000000000001 /* OverlayBypassScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayBypassScript.swift; sourceTree = "<group>"; };
+		F00000230000000000000001 /* NativeVideoPlayerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVideoPlayerSheet.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C00000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C00000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G00000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				G00000020000000000000001 /* IsolaBrowser */,
+				G00000070000000000000001 /* IsolaBrowserTests */,
+				G00000080000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G00000020000000000000001 /* IsolaBrowser */ = {
+			isa = PBXGroup;
+			children = (
+				F00000010000000000000001 /* IsolaBrowserApp.swift */,
+				G00000030000000000000001 /* Models */,
+				G00000040000000000000001 /* Services */,
+				G00000050000000000000001 /* ViewModels */,
+				G00000060000000000000001 /* Views */,
+				F00000170000000000000001 /* Assets.xcassets */,
+				F00000180000000000000001 /* Info.plist */,
+			);
+			path = IsolaBrowser;
+			sourceTree = "<group>";
+		};
+		G00000030000000000000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				F00000020000000000000001 /* PrivacySettings.swift */,
+				F00000030000000000000001 /* ProfileIdentity.swift */,
+				F00000040000000000000001 /* BrowserTab.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		G00000040000000000000001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				F00000050000000000000001 /* TrackerBlocker.swift */,
+				F00000060000000000000001 /* IsolationTestPage.swift */,
+				F00000220000000000000001 /* OverlayBypassScript.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		G00000050000000000000001 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				F00000070000000000000001 /* TabManager.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		G00000060000000000000001 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F00000080000000000000001 /* BrowserRootView.swift */,
+				F00000090000000000000001 /* WebViewContainer.swift */,
+				F00000100000000000000001 /* StartPageView.swift */,
+				F00000110000000000000001 /* BottomToolbarView.swift */,
+				F00000120000000000000001 /* TabSwitcherView.swift */,
+				F00000130000000000000001 /* ProfileInspectorSheet.swift */,
+				F00000140000000000000001 /* SettingsSheet.swift */,
+				F00000150000000000000001 /* PrivacyShieldView.swift */,
+				F00000160000000000000001 /* FindInPageBar.swift */,
+				F00000230000000000000001 /* NativeVideoPlayerSheet.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		G00000070000000000000001 /* IsolaBrowserTests */ = {
+			isa = PBXGroup;
+			children = (
+				F00000190000000000000001 /* IsolationTests.swift */,
+			);
+			path = IsolaBrowserTests;
+			sourceTree = "<group>";
+		};
+		G00000080000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F00000200000000000000001 /* IsolaBrowser.app */,
+				F00000210000000000000001 /* IsolaBrowserTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E00000010000000000000001 /* IsolaBrowser */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L00000020000000000000001 /* Build configuration list for PBXNativeTarget "IsolaBrowser" */;
+			buildPhases = (
+				P00000010000000000000001 /* Sources */,
+				C00000010000000000000001 /* Frameworks */,
+				R00000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IsolaBrowser;
+			productName = IsolaBrowser;
+			productReference = F00000200000000000000001 /* IsolaBrowser.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E00000020000000000000001 /* IsolaBrowserTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L00000030000000000000001 /* Build configuration list for PBXNativeTarget "IsolaBrowserTests" */;
+			buildPhases = (
+				P00000020000000000000001 /* Sources */,
+				C00000020000000000000001 /* Frameworks */,
+				R00000020000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D00000020000000000000001 /* PBXTargetDependency */,
+			);
+			name = IsolaBrowserTests;
+			productName = IsolaBrowserTests;
+			productReference = F00000210000000000000001 /* IsolaBrowserTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					E00000010000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					E00000020000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = E00000010000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = L00000010000000000000001 /* Build configuration list for PBXProject "IsolaBrowser" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				en,
+				Base,
+			);
+			mainGroup = G00000010000000000000001;
+			productRefGroup = G00000080000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E00000010000000000000001 /* IsolaBrowser */,
+				E00000020000000000000001 /* IsolaBrowserTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		R00000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000170000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R00000020000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		P00000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000010000000000000001 /* IsolaBrowserApp.swift in Sources */,
+				B00000020000000000000001 /* PrivacySettings.swift in Sources */,
+				B00000030000000000000001 /* ProfileIdentity.swift in Sources */,
+				B00000040000000000000001 /* BrowserTab.swift in Sources */,
+				B00000050000000000000001 /* TrackerBlocker.swift in Sources */,
+				B00000060000000000000001 /* IsolationTestPage.swift in Sources */,
+				B00000070000000000000001 /* TabManager.swift in Sources */,
+				B00000080000000000000001 /* BrowserRootView.swift in Sources */,
+				B00000090000000000000001 /* WebViewContainer.swift in Sources */,
+				B00000100000000000000001 /* StartPageView.swift in Sources */,
+				B00000110000000000000001 /* BottomToolbarView.swift in Sources */,
+				B00000120000000000000001 /* TabSwitcherView.swift in Sources */,
+				B00000130000000000000001 /* ProfileInspectorSheet.swift in Sources */,
+				B00000140000000000000001 /* SettingsSheet.swift in Sources */,
+				B00000150000000000000001 /* PrivacyShieldView.swift in Sources */,
+				B00000160000000000000001 /* FindInPageBar.swift in Sources */,
+				B00000190000000000000001 /* OverlayBypassScript.swift in Sources */,
+				B00000200000000000000001 /* NativeVideoPlayerSheet.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		P00000020000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000180000000000000001 /* IsolationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D00000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E00000010000000000000001 /* IsolaBrowser */;
+			targetProxy = D00000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		K00000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		K00000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		K00000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = IsolaBrowser/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.isola.browser;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		K00000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = IsolaBrowser/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.isola.browser;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		K00000050000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.isola.browser.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IsolaBrowser.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/IsolaBrowser";
+			};
+			name = Debug;
+		};
+		K00000060000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.isola.browser.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IsolaBrowser.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/IsolaBrowser";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		L00000010000000000000001 /* Build configuration list for PBXProject "IsolaBrowser" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				K00000010000000000000001 /* Debug */,
+				K00000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L00000020000000000000001 /* Build configuration list for PBXNativeTarget "IsolaBrowser" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				K00000030000000000000001 /* Debug */,
+				K00000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L00000030000000000000001 /* Build configuration list for PBXNativeTarget "IsolaBrowserTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				K00000050000000000000001 /* Debug */,
+				K00000060000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000010000000000000001 /* Project object */;
+}
