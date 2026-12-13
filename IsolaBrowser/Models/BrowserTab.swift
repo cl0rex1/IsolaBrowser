@@ -366,7 +366,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
             ? nil
             : matchingCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
 
-        let ua = webView.customUserAgent ?? (try? await webView.evaluateJavaScript("navigator.userAgent") as? String)
+        let ua: String?
+        if let customUA = webView.customUserAgent {
+            ua = customUA
+        } else {
+            ua = try? await webView.evaluateJavaScript("navigator.userAgent") as? String
+        }
 
         return DetectedVideoStream(
             url: finalURL,
