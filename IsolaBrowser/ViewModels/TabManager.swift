@@ -24,9 +24,11 @@ final class TabManager: ObservableObject {
         return tabs.first(where: { $0.id == activeTabID }) ?? tabs.first
     }
 
-    init(settings: PrivacySettings = PrivacySettings(), trackerBlocker: TrackerBlocker = TrackerBlocker()) {
-        self.settings = settings
-        self.trackerBlocker = trackerBlocker
+    init(settings: PrivacySettings? = nil, trackerBlocker: TrackerBlocker? = nil) {
+        let resolvedSettings = settings ?? PrivacySettings()
+        let resolvedBlocker = trackerBlocker ?? TrackerBlocker()
+        self.settings = resolvedSettings
+        self.trackerBlocker = resolvedBlocker
 
         // Always start with one clean, isolated tab.
         let initial = createIsolatedTab(activate: true)
@@ -34,8 +36,8 @@ final class TabManager: ObservableObject {
 
         // Compile content blocker rules in background and apply to open tabs once ready.
         Task {
-            let ruleList = await trackerBlocker.compileIfNeeded()
-            if let ruleList, settings.trackerBlockerEnabled {
+            let ruleList = await resolvedBlocker.compileIfNeeded()
+            if let ruleList, resolvedSettings.trackerBlockerEnabled || resolvedSettings.turboSpeedModeEnabled {
                 for tab in self.tabs {
                     tab.applyContentRuleList(ruleList, enabled: true)
                 }
