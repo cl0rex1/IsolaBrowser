@@ -50,6 +50,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -62,6 +63,11 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
 
+          # Read exact compiled version & build number from Info.plist so SideStore ALWAYS matches
+          APP_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")
+          APP_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")
+          echo "Compiled Info.plist version=$APP_VERSION build=$APP_BUILD"
+
           # Clean any partial signature so SideStore signs cleanly with the user's Apple ID
           rm -rf "$APP_PATH/_CodeSignature"
 
@@ -72,6 +78,8 @@ jobs:
 
           IPA_SIZE=$(stat -f%z IsolaBrowser.ipa)
           BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          echo "version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$APP_BUILD" >> "$GITHUB_OUTPUT"
           echo "size=$IPA_SIZE" >> "$GITHUB_OUTPUT"
           echo "date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
           echo "Packaged IsolaBrowser.ipa ($IPA_SIZE bytes)"
@@ -97,8 +105,8 @@ jobs:
                 "tintColor": "#59C7FA",
                 "versions": [
                   {
-                    "version": "1.0.0",
-                    "buildVersion": "${{ github.run_number }}",
+                    "version": "${{ steps.ipa.outputs.version }}",
+                    "buildVersion": "${{ steps.ipa.outputs.build }}",
                     "date": "${{ steps.ipa.outputs.date }}",
                     "localizedDescription": "Per-tab isolated incognito profiles, 1-tap open current page in new tab, anti-overlay bypass, native AVPlayer, and turbo tracker blocking.",
                     "downloadURL": "https://github.com/${{ github.repository }}/releases/download/latest/IsolaBrowser.ipa",
