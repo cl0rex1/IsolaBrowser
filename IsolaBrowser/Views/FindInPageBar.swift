@@ -10,46 +10,52 @@ struct FindInPageBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.primary.opacity(0.6))
+            Image(systemName: "text.magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .bounce(on: matchCount)
 
-            TextField("Поиск на странице", text: $query)
+            TextField("Найти на странице", text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .focused($focused)
-                .foregroundStyle(.primary)
                 .font(.subheadline)
-                .onSubmit {
-                    onQueryChange(query)
-                }
-                .onChange(of: query) { newValue in
-                    onQueryChange(newValue)
-                }
+                .submitLabel(.search)
+                .onSubmit { onQueryChange(query) }
+                .onChange(of: query) { onQueryChange($0) }
 
             if !query.isEmpty {
-                Text("\(matchCount)")
-                    .font(.caption.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(matchCount > 0 ? Color.green : Color.primary.opacity(0.45))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.primary.opacity(0.08), in: Capsule())
+                Text(matchCount == 0 ? "нет" : "\(matchCount)")
+                    .font(.caption.monospacedDigit().weight(.bold))
+                    .foregroundStyle(matchCount > 0 ? Color.green : Color.secondary)
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background((matchCount > 0 ? Color.green : Color.primary).opacity(0.12), in: Capsule())
+                    .transition(.scale.combined(with: .opacity))
             }
 
-            Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(Color.primary.opacity(0.65))
+            Button {
+                Haptics.tap()
+                onClose()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .background(Color.primary.opacity(0.08), in: Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressScaleStyle())
+            .accessibilityLabel("Закрыть поиск")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(.secondarySystemBackground))
-        .overlay(alignment: .bottom) {
-            Divider().background(Color.primary.opacity(0.1))
-        }
-        .onAppear {
-            focused = true
-        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .frame(height: 50)
+        .glassSurface(in: Capsule())
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .animation(.isolaSnappy, value: query.isEmpty)
+        .animation(.isolaSnappy, value: matchCount)
+        .onAppear { focused = true }
     }
 }

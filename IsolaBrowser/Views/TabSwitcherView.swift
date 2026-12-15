@@ -3,87 +3,142 @@ import SwiftUI
 struct TabSwitcherView: View {
     @ObservedObject var tabManager: TabManager
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("isola.accent") private var accentRaw: String = AccentChoice.mono.rawValue
+    @State private var confirmBurn = false
+    @State private var burnTaps = 0
 
     private let columns = [
         GridItem(.flexible(), spacing: 14),
         GridItem(.flexible(), spacing: 14)
     ]
 
+    private var accent: Color {
+        (AccentChoice(rawValue: accentRaw) ?? .mono).color ?? tabManager.activeTab?.profile.accentColor ?? .accentColor
+    }
+
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(.systemBackground)
-                    .ignoresSafeArea()
+        ZStack(alignment: .bottom) {
+            Color(.systemGroupedBackground).ignoresSafeArea()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "shield.checkered")
-                                .foregroundStyle(Color(red: 0.35, green: 0.78, blue: 0.98))
-                            Text("Каждая вкладка использует собственный непересекающийся инкогнито-профиль в RAM.")
-                                .font(.caption)
-                                .foregroundStyle(Color.primary.opacity(0.65))
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
 
-                        LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(tabManager.tabs) { tab in
-                                TabCardView(
-                                    tab: tab,
-                                    isActive: tab.id == tabManager.activeTab?.id,
-                                    onSelect: {
-                                        tabManager.selectTab(tab.id)
-                                        dismiss()
-                                    },
-                                    onClose: {
-                                        withAnimation(.easeInOut(duration: 0.2)) {
-                                            tabManager.closeTab(tab.id)
-                                        }
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(Array(tabManager.tabs.enumerated()), id: \.element.id) { index, tab in
+                            TabCardView(
+                                tab: tab,
+                                isActive: tab.id == tabManager.activeTab?.id,
+                                onSelect: {
+                                    Haptics.tap()
+                                    tabManager.selectTab(tab.id)
+                                    dismiss()
+                                },
+                                onClose: {
+                                    Haptics.soft()
+                                    withAnimation(.isolaSnappy) {
+                                        tabManager.closeTab(tab.id)
                                     }
-                                )
-                            }
+                                }
+                            )
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .appearAnimated(delay: min(Double(index) * 0.04, 0.3))
                         }
                     }
-                    .padding(16)
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 20)
+                .padding(.bottom, 120)
             }
-            .navigationTitle("Изолированные вкладки (\(tabManager.tabs.count))")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .bottomBar) {
-                    Button(role: .destructive) {
-                        tabManager.burnAllTabs()
-                        dismiss()
-                    } label: {
-                        Label("Сжечь все", systemImage: "flame.fill")
-                            .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.35))
-                    }
-                }
 
-                ToolbarItem(placement: .bottomBar) {
-                    Spacer()
-                }
-
-                ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        tabManager.createIsolatedTab(activate: true)
-                        dismiss()
-                    } label: {
-                        Label("Новый профиль", systemImage: "plus.circle.fill")
-                            .fontWeight(.semibold)
-                    }
-                }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") {
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                }
-            }
+            bottomBar
         }
+        .confirmationDialog(
+            "Закрыть все вкладки и стереть все профили?",
+            isPresented: $confirmBurn,
+            titleVisibility: .visible
+        ) {
+            Button("Сжечь всё", role: .destructive) {
+                tabManager.burnAllTabs()
+                dismiss()
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Cookie, кэш и данные всех вкладок будут удалены. Это нельзя отменить.")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Вкладки")
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                    Text("\(tabManager.tabs.count)")
+                        .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                        .animation(.isolaBouncy, value: tabManager.tabs.count)
+                }
+                Text("У каждой — свой профиль в памяти")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                dismiss()
+            } label: {
+                Text("Готово")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .glassSurface(in: Capsule(), interactive: true)
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.92))
+        }
+        .appearAnimated()
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                Haptics.warning()
+                burnTaps += 1
+                confirmBurn = true
+            } label: {
+                Label("Сжечь всё", systemImage: "flame.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.3))
+                    .bounce(on: burnTaps)
+                    .padding(.horizontal, 18)
+                    .frame(height: 50)
+                    .glassSurface(in: Capsule(), tint: Color.red.opacity(0.12), interactive: true)
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.93))
+
+            Spacer()
+
+            Button {
+                Haptics.rigid()
+                withAnimation(.isolaSnappy) {
+                    _ = tabManager.createIsolatedTab(activate: true)
+                }
+                dismiss()
+            } label: {
+                Label("Новая вкладка", systemImage: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(.systemBackground))
+                    .padding(.horizontal, 20)
+                    .frame(height: 50)
+                    .background(accent, in: Capsule())
+                    .shadow(color: accent.opacity(0.35), radius: 12, y: 5)
+            }
+            .buttonStyle(PressScaleStyle(scale: 0.93))
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .appearAnimated(delay: 0.1)
     }
 }
 
@@ -93,90 +148,116 @@ private struct TabCardView: View {
     let onSelect: () -> Void
     let onClose: () -> Void
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // Card Header with Profile Identity Pill & Close Button
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(tab.profile.accentColor)
-                    .frame(width: 8, height: 8)
-                Text(tab.profile.shortCode)
-                    .font(.caption2.monospaced().weight(.bold))
-                    .foregroundStyle(tab.profile.accentColor)
+    @State private var dragX: CGFloat = 0
 
-                Spacer(minLength: 4)
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            preview
+                .frame(height: 220)
+                .frame(maxWidth: .infinity)
+                .clipped()
+
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.65)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tab.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(tab.currentURL?.host ?? "Новая вкладка")
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Image(systemName: "circle.hexagongrid.fill")
+                        .font(.system(size: 8))
+                    Text("\(tab.cookieCount)")
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                .font(.caption2)
+                .foregroundStyle(Color.white.opacity(0.75))
+            }
+            .padding(10)
+        }
+        .overlay(alignment: .top) {
+            HStack {
+                HStack(spacing: 5) {
+                    Circle().fill(tab.profile.accentColor).frame(width: 7, height: 7)
+                    Text(tab.profile.shortCode)
+                        .font(.caption2.monospaced().weight(.bold))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .glassSurface(in: Capsule())
+
+                Spacer()
 
                 Button(action: onClose) {
                     Image(systemName: "xmark")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.primary.opacity(0.7))
-                        .frame(width: 24, height: 24)
-                        .background(Color.primary.opacity(0.08), in: Circle())
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 28, height: 28)
+                        .glassSurface(in: Circle(), interactive: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel("Закрыть вкладку")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(Color.primary.opacity(0.06))
-
-            // Preview area
-            ZStack {
-                if let snapshot = tab.snapshot, !tab.isShowingStartPage {
-                    Image(uiImage: snapshot)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(height: 136)
-                        .clipped()
-                } else {
-                    VStack(spacing: 8) {
-                        Image(systemName: tab.isShowingStartPage ? "shield.lefthalf.filled" : "globe")
-                            .font(.system(size: 28))
-                            .foregroundStyle(tab.profile.accentColor.opacity(0.85))
-                        Text(tab.isShowingStartPage ? "Чистый профиль" : (tab.currentURL?.host ?? ""))
-                            .font(.caption2)
-                            .foregroundStyle(Color.primary.opacity(0.55))
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 136)
-                    .background(Color(.tertiarySystemBackground))
-                }
-            }
-
-            // Footer with page title & isolated cookie count
-            VStack(alignment: .leading, spacing: 3) {
-                Text(tab.title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                HStack(spacing: 6) {
-                    Text(tab.currentURL?.host ?? "RAM-контейнер")
-                        .font(.caption2)
-                        .foregroundStyle(Color.primary.opacity(0.5))
-                        .lineLimit(1)
-
-                    Spacer(minLength: 2)
-
-                    Text("\(tab.cookieCount) cookie")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(tab.profile.accentColor.opacity(0.9))
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground))
+            .padding(8)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(
-                    isActive ? tab.profile.accentColor : Color.primary.opacity(0.12),
-                    lineWidth: isActive ? 2 : 1
-                )
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(isActive ? tab.profile.accentColor : Color.primary.opacity(0.08), lineWidth: isActive ? 2.5 : 1)
         )
-        .contentShape(Rectangle())
+        .shadow(color: isActive ? tab.profile.accentColor.opacity(0.35) : .black.opacity(0.08), radius: isActive ? 14 : 8, y: 4)
+        .offset(x: dragX)
+        .rotationEffect(.degrees(Double(dragX) / 40))
+        .opacity(1 - Double(abs(dragX)) / 260)
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .onTapGesture(perform: onSelect)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { value in
+                    // Horizontal swipe only; vertical drags belong to the scroll view.
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    dragX = value.translation.width
+                }
+                .onEnded { value in
+                    if abs(value.translation.width) > 110 {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            dragX = value.translation.width > 0 ? 400 : -400
+                        }
+                        onClose()
+                    } else {
+                        withAnimation(.isolaBouncy) { dragX = 0 }
+                    }
+                }
+        )
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        if let snapshot = tab.snapshot, !tab.isShowingStartPage {
+            Image(uiImage: snapshot)
+                .resizable()
+                .scaledToFill()
+                .frame(maxHeight: 220, alignment: .top)
+        } else {
+            ZStack {
+                LinearGradient(
+                    colors: [tab.profile.accentColor.opacity(0.45), tab.profile.accentColor.opacity(0.12)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                Image(systemName: tab.isShowingStartPage ? "shield.lefthalf.filled" : "globe")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.9))
+            }
+        }
     }
 }

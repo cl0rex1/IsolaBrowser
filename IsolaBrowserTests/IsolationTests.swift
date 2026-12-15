@@ -118,4 +118,17 @@ final class IsolationTests: XCTestCase {
         XCTAssertEqual(items.first { $0.name == "u" }?.value, page.absoluteString)
         XCTAssertNil(BrowserTab.translationURL(for: try XCTUnwrap(URL(string: "isola://isolation-test"))))
     }
+
+    func testQuickLinksStorageAndNormalization() {
+        XCTAssertEqual(QuickLink.decode(""), QuickLink.defaults, "First launch shows defaults")
+        XCTAssertEqual(QuickLink.decode("[]"), [], "User may delete every link")
+        let links = [QuickLink(title: "A", url: "https://a.com")]
+        XCTAssertEqual(QuickLink.decode(QuickLink.encode(links)), links)
+
+        XCTAssertEqual(QuickLink.normalizedURL(" github.com "), "https://github.com")
+        XCTAssertEqual(QuickLink.normalizedURL("http://x.org/p"), "http://x.org/p")
+        XCTAssertNil(QuickLink.normalizedURL("not a site"))
+        XCTAssertNil(QuickLink.normalizedURL("javascript://alert.com"))
+        XCTAssertNil(QuickLink.normalizedURL("hello"))
+    }
 }

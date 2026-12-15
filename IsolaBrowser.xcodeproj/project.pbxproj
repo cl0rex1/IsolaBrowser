@@ -23,6 +23,7 @@
 		B00000140000000000000001 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000140000000000000001 /* SettingsSheet.swift */; };
 		B00000150000000000000001 /* PrivacyShieldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000150000000000000001 /* PrivacyShieldView.swift */; };
 		B00000160000000000000001 /* FindInPageBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000160000000000000001 /* FindInPageBar.swift */; };
+		B00000300000000000000001 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000300000000000000001 /* DesignSystem.swift */; };
 		B00000170000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F00000170000000000000001 /* Assets.xcassets */; };
 		B00000180000000000000001 /* IsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000190000000000000001 /* IsolationTests.swift */; };
 		B00000190000000000000001 /* OverlayBypassScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000220000000000000001 /* OverlayBypassScript.swift */; };
@@ -56,6 +57,7 @@
 		F00000140000000000000001 /* SettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSheet.swift; sourceTree = "<group>"; };
 		F00000150000000000000001 /* PrivacyShieldView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyShieldView.swift; sourceTree = "<group>"; };
 		F00000160000000000000001 /* FindInPageBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindInPageBar.swift; sourceTree = "<group>"; };
+		F00000300000000000000001 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		F00000170000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F00000180000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F00000190000000000000001 /* IsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolationTests.swift; sourceTree = "<group>"; };
@@ -146,6 +148,7 @@
 				F00000140000000000000001 /* SettingsSheet.swift */,
 				F00000150000000000000001 /* PrivacyShieldView.swift */,
 				F00000160000000000000001 /* FindInPageBar.swift */,
+				F00000300000000000000001 /* DesignSystem.swift */,
 				F00000230000000000000001 /* NativeVideoPlayerSheet.swift */,
 			);
 			path = Views;
@@ -284,6 +287,7 @@
 				B00000140000000000000001 /* SettingsSheet.swift in Sources */,
 				B00000150000000000000001 /* PrivacyShieldView.swift in Sources */,
 				B00000160000000000000001 /* FindInPageBar.swift in Sources */,
+				B00000300000000000000001 /* DesignSystem.swift in Sources */,
 				B00000190000000000000001 /* OverlayBypassScript.swift in Sources */,
 				B00000200000000000000001 /* NativeVideoPlayerSheet.swift in Sources */,
 			);

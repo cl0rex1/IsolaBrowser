@@ -85,6 +85,59 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// User-pinned start page shortcut. Only links the user adds are persisted (in UserDefaults).
+struct QuickLink: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var title: String
+    var url: String
+
+    static let storageKey = "isola.quickLinks"
+
+    static let defaults: [QuickLink] = [
+        QuickLink(title: "DuckDuckGo", url: "https://duckduckgo.com"),
+        QuickLink(title: "Википедия", url: "https://ru.wikipedia.org"),
+        QuickLink(title: "GitHub", url: "https://github.com"),
+        QuickLink(title: "Утечки", url: "https://browserleaks.com")
+    ]
+
+    /// Empty storage (first launch) → defaults; a stored "[]" stays empty.
+    static func decode(_ raw: String) -> [QuickLink] {
+        guard !raw.isEmpty,
+              let data = raw.data(using: .utf8),
+              let links = try? JSONDecoder().decode([QuickLink].self, from: data) else {
+            return defaults
+        }
+        return links
+    }
+
+    static func encode(_ links: [QuickLink]) -> String {
+        (try? JSONEncoder().encode(links)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+    }
+
+    /// "github.com" → "https://github.com"; returns nil when the input isn't a web address.
+    static func normalizedURL(_ input: String) -> String? {
+        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.rangeOfCharacter(from: .whitespaces) == nil else { return nil }
+        let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: withScheme),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              let host = url.host, host.contains(".") || host == "localhost" else {
+            return nil
+        }
+        return url.absoluteString
+    }
+
+    var host: String {
+        let h = URL(string: url)?.host ?? url
+        return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
+    }
+
+    /// Stable across launches (unlike `hashValue`), so a link keeps its color.
+    var colorIndex: Int {
+        host.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+    }
+}
+
 /// Stores ONLY lightweight user preferences (never browsing history, tabs, or URLs).
 @MainActor
 final class PrivacySettings: ObservableObject {

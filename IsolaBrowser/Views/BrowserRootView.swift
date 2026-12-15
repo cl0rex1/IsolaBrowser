@@ -41,28 +41,32 @@ struct BrowserRootView: View {
                 )
             }
 
-            // Ephemeral toast banner (e.g. after Burn All or Profile Reset)
+            // Ephemeral toast (profile reset, burn all, copy…)
             if let toast = tabManager.burnToastMessage {
                 HStack(spacing: 8) {
-                    Image(systemName: "flame.fill")
-                        .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.35))
+                    Image(systemName: "sparkles")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(tabManager.activeTab?.profile.accentColor ?? .accentColor)
+                        .bounce(on: toast)
                     Text(toast)
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(.primary)
+                        .lineLimit(2)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
-                )
-                .padding(.top, 12)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .glassSurface(in: Capsule())
+                .padding(.top, 8)
+                .padding(.horizontal, 24)
+                .transition(.move(edge: .top).combined(with: .scale(scale: 0.8, anchor: .top)).combined(with: .opacity))
+                .zIndex(10)
             }
         }
+        .animation(.isolaBouncy, value: tabManager.burnToastMessage)
         .preferredColorScheme((AppTheme(rawValue: themeRaw) ?? .system).colorScheme)
         .sheet(isPresented: $showTabSwitcher) {
             TabSwitcherView(tabManager: tabManager)
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showProfileInspector) {
             if let tab = tabManager.activeTab {
@@ -192,31 +196,18 @@ private struct ActiveTabHostView: View {
         (AccentChoice(rawValue: accentRaw) ?? .mono).color ?? tab.profile.accentColor
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            if showFindInPage && !tab.isShowingStartPage {
-                FindInPageBar(
-                    query: $findQuery,
-                    matchCount: findMatchCount,
-                    onQueryChange: { query in
-                        Task {
-                            findMatchCount = await tab.findInPage(query)
-                        }
-                    },
-                    onClose: {
-                        findQuery = ""
-                        findMatchCount = 0
-                        showFindInPage = false
-                        Task { _ = await tab.findInPage("") }
-                    }
-                )
-            }
+    @State private var isToolbarCollapsed = false
+    @State private var toolbarHeight: CGFloat = 120
 
+    var body: some View {
+        ZStack(alignment: .bottom) {
             ZStack {
                 if tab.isShowingStartPage {
                     StartPageView(
                         tab: tab,
                         searchEngine: tabManager.settings.searchEngine,
+                        accent: accent,
+                        bottomInset: toolbarHeight,
                         onSubmitQuery: { query in
                             tabManager.navigateActiveTab(input: query)
                         },
@@ -227,25 +218,65 @@ private struct ActiveTabHostView: View {
                             showProfileInspector = true
                         }
                     )
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 } else {
-                    WebViewContainer(webView: tab.webView)
-                        .ignoresSafeArea(.container, edges: [])
-
-                    if let errorText = tab.lastErrorMessage {
-                        errorBanner(errorText)
-                    }
-
+                    WebViewContainer(
+                        webView: tab.webView,
+                        bottomInset: toolbarHeight,
+                        onScrollCollapse: { collapsed in
+                            guard !isEditingAddress else { return }
+                            isToolbarCollapsed = collapsed
+                        }
+                    )
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .transition(.opacity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.easeInOut(duration: 0.25), value: tab.isShowingStartPage)
+
+            VStack(spacing: 0) {
+                if showFindInPage && !tab.isShowingStartPage {
+                    FindInPageBar(
+                        query: $findQuery,
+                        matchCount: findMatchCount,
+                        onQueryChange: { query in
+                            Task {
+                                findMatchCount = await tab.findInPage(query)
+                            }
+                        },
+                        onClose: {
+                            findQuery = ""
+                            findMatchCount = 0
+                            showFindInPage = false
+                            Task { _ = await tab.findInPage("") }
+                        }
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                if let errorText = tab.lastErrorMessage, !tab.isShowingStartPage {
+                    errorBanner(errorText)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                Spacer(minLength: 0)
+            }
+            .animation(.isolaSnappy, value: showFindInPage)
+            .animation(.isolaSnappy, value: tab.lastErrorMessage)
 
             BottomToolbarView(
                 tab: tab,
                 tabCount: tabManager.tabs.count,
                 accent: accent,
+                isCollapsed: isToolbarCollapsed,
                 addressText: $addressText,
                 isEditingAddress: $isEditingAddress,
                 addressFocus: addressFocus,
+                onExpand: {
+                    Haptics.soft()
+                    isToolbarCollapsed = false
+                },
                 onSubmitAddress: {
                     let query = addressText
                     isEditingAddress = false
@@ -260,8 +291,6 @@ private struct ActiveTabHostView: View {
                     addressFocus.wrappedValue = false
                     showFindInPage = false
                     tabManager.createIsolatedTab(activate: true)
-                    let generator = UIImpactFeedbackGenerator(style: .light)
-                    generator.impactOccurred()
                 },
                 onOpenCurrentInNewTab: {
                     isEditingAddress = false
@@ -295,6 +324,19 @@ private struct ActiveTabHostView: View {
                     showSettings = true
                 }
             )
+            .background(
+                GeometryReader { geo in
+                    Color.clear.preference(key: ToolbarHeightKey.self, value: geo.size.height)
+                }
+            )
+        }
+        .onPreferenceChange(ToolbarHeightKey.self) { height in
+            // Keep the inset of the expanded bar so content doesn't jump while it collapses.
+            if !isToolbarCollapsed { toolbarHeight = height + 8 }
+        }
+        .onChange(of: tab.id) { _ in isToolbarCollapsed = false }
+        .onChange(of: tab.isLoading) { loading in
+            if loading { isToolbarCollapsed = false }
         }
     }
 
@@ -309,30 +351,34 @@ private struct ActiveTabHostView: View {
     }
 
     private func errorBanner(_ message: String) -> some View {
-        VStack {
-            HStack(spacing: 10) {
-                Image(systemName: "wifi.exclamationmark")
-                    .foregroundStyle(.orange)
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                Spacer()
-                Button("Повторить") {
-                    tab.reload()
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(accent)
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+            Spacer(minLength: 4)
+            Button("Повторить") {
+                Haptics.tap()
+                tab.reload()
             }
-            .padding(12)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.orange.opacity(0.4), lineWidth: 1)
-            )
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            Spacer()
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(accent)
+            .buttonStyle(PressScaleStyle())
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 22, style: .continuous), tint: Color.orange.opacity(0.15))
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+}
+
+private struct ToolbarHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

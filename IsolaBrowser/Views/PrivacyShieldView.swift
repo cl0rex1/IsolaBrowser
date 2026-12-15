@@ -5,21 +5,29 @@ import SwiftUI
 struct PrivacyShieldView: View {
     var body: some View {
         ZStack {
-            Color(.systemBackground)
-                .ignoresSafeArea()
+            // Opaque base first: the shield must fully hide page content in snapshots.
+            AuroraBackground(color: Color(red: 0.35, green: 0.78, blue: 0.98))
 
-            VStack(spacing: 14) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.35, green: 0.78, blue: 0.98))
+            VStack(spacing: 16) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 46, weight: .semibold))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color(red: 0.35, green: 0.78, blue: 0.98), .purple],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .frame(width: 96, height: 96)
+                    .glassSurface(in: RoundedRectangle(cornerRadius: 30, style: .continuous))
 
                 Text("Isola")
-                    .font(.title2.bold())
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
 
-                Text("Изолированные профили защищены")
-                    .font(.footnote)
-                    .foregroundStyle(Color.primary.opacity(0.6))
+                Text("Вкладки скрыты")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
         }
     }
