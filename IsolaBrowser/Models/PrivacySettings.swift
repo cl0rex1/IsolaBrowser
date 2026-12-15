@@ -43,6 +43,48 @@ enum SearchEngine: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum AppTheme: String, CaseIterable, Identifiable {
+    case system = "Как в системе"
+    case light = "Светлая"
+    case dark = "Тёмная"
+
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// Accent used by the toolbar's primary (+) button and progress bar.
+enum AccentChoice: String, CaseIterable, Identifiable {
+    case mono = "Графит"
+    case profile = "Цвет профиля"
+    case blue = "Синий"
+    case violet = "Фиолетовый"
+    case mint = "Мятный"
+    case rose = "Розовый"
+    case amber = "Янтарный"
+
+    var id: String { rawValue }
+
+    /// `nil` for `.profile`: caller falls back to the tab's own profile color.
+    var color: Color? {
+        switch self {
+        case .mono: return .primary
+        case .profile: return nil
+        case .blue: return Color(red: 0.25, green: 0.52, blue: 1.00)
+        case .violet: return Color(red: 0.58, green: 0.40, blue: 0.96)
+        case .mint: return Color(red: 0.20, green: 0.74, blue: 0.54)
+        case .rose: return Color(red: 0.94, green: 0.33, blue: 0.53)
+        case .amber: return Color(red: 0.96, green: 0.56, blue: 0.20)
+        }
+    }
+}
+
 /// Stores ONLY lightweight user preferences (never browsing history, tabs, or URLs).
 @MainActor
 final class PrivacySettings: ObservableObject {
@@ -56,6 +98,13 @@ final class PrivacySettings: ObservableObject {
     @AppStorage("isola.isolateBlankTargets") var isolateBlankTargets: Bool = true
     @AppStorage("isola.antiOverlayBypassEnabled") var antiOverlayBypassEnabled: Bool = true
     @AppStorage("isola.turboSpeedModeEnabled") var turboSpeedModeEnabled: Bool = true
+
+    // Appearance
+    @AppStorage("isola.theme") var themeRaw: String = AppTheme.system.rawValue
+    @AppStorage("isola.accent") var accentRaw: String = AccentChoice.mono.rawValue
+
+    var theme: AppTheme { AppTheme(rawValue: themeRaw) ?? .system }
+    var accent: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .mono }
 
     var searchEngine: SearchEngine {
         get { SearchEngine(rawValue: searchEngineRaw) ?? .duckDuckGo }

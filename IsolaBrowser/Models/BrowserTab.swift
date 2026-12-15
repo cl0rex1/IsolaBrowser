@@ -302,6 +302,45 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         }
     }
 
+    // MARK: - Translation
+
+    /// URL the user was on before translating; used by "Показать оригинал".
+    @Published private(set) var untranslatedURL: URL?
+
+    var isTranslated: Bool {
+        currentURL?.host?.lowercased().hasSuffix(".translate.goog") == true
+    }
+
+    /// Routes the page through Google's web proxy, which keeps translating as you follow links.
+    /// The request still runs inside this tab's isolated profile.
+    func toggleTranslation() {
+        if isTranslated {
+            if let original = untranslatedURL {
+                untranslatedURL = nil
+                load(url: original)
+            } else {
+                goBack()
+            }
+            return
+        }
+        guard !isShowingStartPage, !isShowingIsolationTest,
+              let url = currentURL, let translated = Self.translationURL(for: url) else { return }
+        load(url: translated)
+        untranslatedURL = url
+    }
+
+    static func translationURL(for url: URL, targetLanguage: String? = nil) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return nil }
+        let lang = targetLanguage ?? Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "ru"
+        var components = URLComponents(string: "https://translate.google.com/translate")!
+        components.queryItems = [
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: lang),
+            URLQueryItem(name: "u", value: url.absoluteString)
+        ]
+        return components.url
+    }
+
     func stopLoading() {
         webView.stopLoading()
         refreshControl?.endRefreshing()
@@ -355,6 +394,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         }
 
         guard let finalURL = streamURL else { return nil }
+        _ = try? await webView.evaluateJavaScript(OverlayBypassScript.pauseAllMediaJS)
 
         let allCookies = await fetchAllCookies()
         let host = finalURL.host?.lowercased() ?? ""

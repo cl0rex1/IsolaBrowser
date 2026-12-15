@@ -15,10 +15,11 @@ struct BrowserRootView: View {
     @State private var findMatchCount: Int = 0
     @State private var promptInputText: String = ""
     @State private var activeVideoStream: DetectedVideoStream?
+    @AppStorage("isola.theme") private var themeRaw: String = AppTheme.system.rawValue
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(red: 0.05, green: 0.06, blue: 0.10)
+            Color(.systemBackground)
                 .ignoresSafeArea()
 
             if let tab = tabManager.activeTab {
@@ -47,19 +48,19 @@ struct BrowserRootView: View {
                         .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.35))
                     Text(toast)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(
-                    Capsule().strokeBorder(Color.white.opacity(0.15), lineWidth: 1)
+                    Capsule().strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
                 )
                 .padding(.top, 12)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme((AppTheme(rawValue: themeRaw) ?? .system).colorScheme)
         .sheet(isPresented: $showTabSwitcher) {
             TabSwitcherView(tabManager: tabManager)
         }
@@ -185,6 +186,11 @@ private struct ActiveTabHostView: View {
     @Binding var findQuery: String
     @Binding var findMatchCount: Int
     let onLaunchNativePlayer: (DetectedVideoStream) -> Void
+    @AppStorage("isola.accent") private var accentRaw: String = AccentChoice.mono.rawValue
+
+    private var accent: Color {
+        (AccentChoice(rawValue: accentRaw) ?? .mono).color ?? tab.profile.accentColor
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -229,33 +235,6 @@ private struct ActiveTabHostView: View {
                         errorBanner(errorText)
                     }
 
-                    // Floating pill when a playable video stream is detected on the page
-                    if tab.detectedMediaURL != nil {
-                        VStack {
-                            Spacer()
-                            HStack {
-                                Spacer()
-                                Button {
-                                    launchNativePlayer()
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "play.fill")
-                                            .font(.caption.weight(.bold))
-                                        Text("Нативный плеер")
-                                            .font(.caption.weight(.semibold))
-                                    }
-                                    .foregroundStyle(.black)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(tab.profile.accentColor, in: Capsule())
-                                    .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
-                                }
-                                .buttonStyle(.plain)
-                                .padding(.trailing, 14)
-                                .padding(.bottom, 12)
-                            }
-                        }
-                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -263,6 +242,7 @@ private struct ActiveTabHostView: View {
             BottomToolbarView(
                 tab: tab,
                 tabCount: tabManager.tabs.count,
+                accent: accent,
                 addressText: $addressText,
                 isEditingAddress: $isEditingAddress,
                 addressFocus: addressFocus,
@@ -295,12 +275,6 @@ private struct ActiveTabHostView: View {
                     addressFocus.wrappedValue = false
                     showTabSwitcher = true
                 },
-                onBurnAll: {
-                    isEditingAddress = false
-                    addressFocus.wrappedValue = false
-                    showFindInPage = false
-                    tabManager.burnAllTabs()
-                },
                 onToggleFindInPage: {
                     showFindInPage.toggle()
                     if !showFindInPage {
@@ -309,7 +283,7 @@ private struct ActiveTabHostView: View {
                         Task { _ = await tab.findInPage("") }
                     }
                 },
-                onResetTabProfile: {
+                onRelaunchWithNewProfile: {
                     Task {
                         await tabManager.resetActiveTabProfile()
                     }
@@ -341,17 +315,17 @@ private struct ActiveTabHostView: View {
                     .foregroundStyle(.orange)
                 Text(message)
                     .font(.caption)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .lineLimit(2)
                 Spacer()
                 Button("Повторить") {
                     tab.reload()
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(tab.profile.accentColor)
+                .foregroundStyle(accent)
             }
             .padding(12)
-            .background(Color(red: 0.14, green: 0.16, blue: 0.22).opacity(0.95), in: RoundedRectangle(cornerRadius: 12))
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(Color.orange.opacity(0.4), lineWidth: 1)

@@ -38,7 +38,7 @@ struct StartPageView: View {
 
                     Text("Isola")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
 
                     Button(action: onInspectProfile) {
                         HStack(spacing: 6) {
@@ -62,7 +62,7 @@ struct StartPageView: View {
 
                     Text("Эта вкладка работает в собственном RAM-контейнере.\nCookies, кэш и localStorage не пересекаются с другими вкладками.")
                         .font(.caption)
-                        .foregroundStyle(Color.white.opacity(0.6))
+                        .foregroundStyle(Color.primary.opacity(0.6))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
                 }
@@ -70,14 +70,14 @@ struct StartPageView: View {
                 // Inline Search Box
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundStyle(Color.white.opacity(0.5))
+                        .foregroundStyle(Color.primary.opacity(0.5))
                     TextField("Поиск (\(searchEngine.rawValue)) или URL", text: $queryText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                         .keyboardType(.webSearch)
                         .submitLabel(.go)
                         .focused($isSearchFocused)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .onSubmit {
                             let trimmed = queryText.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !trimmed.isEmpty else { return }
@@ -88,16 +88,16 @@ struct StartPageView: View {
                             queryText = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Color.white.opacity(0.45))
+                                .foregroundStyle(Color.primary.opacity(0.45))
                         }
                     }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 13)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                 )
 
                 // Built-in Isolation Test Banner
@@ -114,10 +114,10 @@ struct StartPageView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Проверить изоляцию вкладок")
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.primary)
                             Text("Встроенный тест cookie, localStorage и IndexedDB")
                                 .font(.caption)
-                                .foregroundStyle(Color.white.opacity(0.6))
+                                .foregroundStyle(Color.primary.opacity(0.6))
                         }
                         Spacer()
                         Image(systemName: "arrow.right")
@@ -125,7 +125,7 @@ struct StartPageView: View {
                             .foregroundStyle(tab.profile.accentColor)
                     }
                     .padding(14)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .strokeBorder(tab.profile.accentColor.opacity(0.28), lineWidth: 1)
@@ -148,20 +148,20 @@ struct StartPageView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.title)
                                         .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Text(item.subtitle)
                                         .font(.caption2)
-                                        .foregroundStyle(Color.white.opacity(0.55))
+                                        .foregroundStyle(Color.primary.opacity(0.55))
                                         .lineLimit(1)
                                 }
                                 Spacer(minLength: 0)
                             }
                             .padding(12)
-                            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)
@@ -182,8 +182,8 @@ struct StartPageView: View {
         .background(
             LinearGradient(
                 colors: [
-                    Color(red: 0.05, green: 0.06, blue: 0.10),
-                    Color(red: 0.08, green: 0.09, blue: 0.14)
+                    Color(.systemBackground),
+                    Color(.systemBackground)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -199,9 +199,9 @@ struct StartPageView: View {
             Text(text)
                 .font(.caption2.weight(.medium))
         }
-        .foregroundStyle(Color.white.opacity(0.65))
+        .foregroundStyle(Color.primary.opacity(0.65))
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color.white.opacity(0.05), in: Capsule())
+        .background(Color.primary.opacity(0.05), in: Capsule())
     }
 }

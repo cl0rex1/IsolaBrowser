@@ -108,4 +108,14 @@ final class IsolationTests: XCTestCase {
         let cleaned = URLSanitizer.stripTrackingParameters(from: dirty)
         XCTAssertEqual(cleaned.absoluteString, "https://example.com/article?id=42")
     }
+
+    func testTranslationURLWrapsPageAndSkipsNonWeb() throws {
+        let page = try XCTUnwrap(URL(string: "https://example.com/a?b=1"))
+        let url = try XCTUnwrap(BrowserTab.translationURL(for: page, targetLanguage: "ru"))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(url.host, "translate.google.com")
+        XCTAssertEqual(items.first { $0.name == "tl" }?.value, "ru")
+        XCTAssertEqual(items.first { $0.name == "u" }?.value, page.absoluteString)
+        XCTAssertNil(BrowserTab.translationURL(for: try XCTUnwrap(URL(string: "isola://isolation-test"))))
+    }
 }

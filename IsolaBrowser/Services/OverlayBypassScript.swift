@@ -64,16 +64,8 @@ enum OverlayBypassScript {
               v.querySelectorAll('source').forEach(function(s) {
                 reportMedia(s.src);
               });
-              if (ANTI_OVERLAY) {
-                v.style.setProperty('visibility', 'visible', 'important');
-                v.style.setProperty('opacity', '1', 'important');
-                v.style.setProperty('display', 'block', 'important');
-                if (!v.controls) {
-                  v.controls = true;
-                }
-                // Remove click-hijack shields immediately covering video
-                v.style.setProperty('pointer-events', 'auto', 'important');
-              }
+              // Never force native `controls` / display on the <video>: sites draw their own
+              // player UI, and forcing ours on top produced a doubled player.
             });
           }
 
@@ -180,6 +172,9 @@ enum OverlayBypassScript {
             forMainFrameOnly: false
         )
     }
+
+    /// Pauses every in-page video so it doesn't keep playing under the native player.
+    static let pauseAllMediaJS = "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}}); 0"
 
     /// On-demand JS query to extract the best playable media URL currently on the page.
     static let extractActiveMediaJS = """

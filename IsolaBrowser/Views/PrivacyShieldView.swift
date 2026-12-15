@@ -5,7 +5,7 @@ import SwiftUI
 struct PrivacyShieldView: View {
     var body: some View {
         ZStack {
-            Color(red: 0.05, green: 0.06, blue: 0.10)
+            Color(.systemBackground)
                 .ignoresSafeArea()
 
             VStack(spacing: 14) {
@@ -15,11 +15,11 @@ struct PrivacyShieldView: View {
 
                 Text("Isola")
                     .font(.title2.bold())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
 
                 Text("Изолированные профили защищены")
                     .font(.footnote)
-                    .foregroundStyle(Color.white.opacity(0.6))
+                    .foregroundStyle(Color.primary.opacity(0.6))
             }
         }
     }

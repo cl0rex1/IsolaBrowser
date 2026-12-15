@@ -11,13 +11,13 @@ struct FindInPageBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.white.opacity(0.6))
+                .foregroundStyle(Color.primary.opacity(0.6))
 
             TextField("Поиск на странице", text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled(true)
                 .focused($focused)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .font(.subheadline)
                 .onSubmit {
                     onQueryChange(query)
@@ -29,24 +29,24 @@ struct FindInPageBar: View {
             if !query.isEmpty {
                 Text("\(matchCount)")
                     .font(.caption.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(matchCount > 0 ? Color.green : Color.white.opacity(0.45))
+                    .foregroundStyle(matchCount > 0 ? Color.green : Color.primary.opacity(0.45))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.white.opacity(0.08), in: Capsule())
+                    .background(Color.primary.opacity(0.08), in: Capsule())
             }
 
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color.white.opacity(0.65))
+                    .foregroundStyle(Color.primary.opacity(0.65))
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Color(red: 0.11, green: 0.13, blue: 0.19))
+        .background(Color(.secondarySystemBackground))
         .overlay(alignment: .bottom) {
-            Divider().background(Color.white.opacity(0.1))
+            Divider().background(Color.primary.opacity(0.1))
         }
         .onAppear {
             focused = true

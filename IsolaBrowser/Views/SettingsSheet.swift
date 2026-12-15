@@ -10,6 +10,28 @@ struct SettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    Picker("Тема", selection: $settings.themeRaw) {
+                        ForEach(AppTheme.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 14) {
+                            ForEach(AccentChoice.allCases) { choice in
+                                accentSwatch(choice)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                } header: {
+                    Text("Оформление")
+                } footer: {
+                    Text("Акцент — цвет кнопки «+» и полосы загрузки. «Цвет профиля» меняется вместе с вкладкой.")
+                }
+
+                Section {
                     Picker("Поисковая система", selection: Binding(
                         get: { settings.searchEngine },
                         set: { settings.searchEngine = $0 }
@@ -52,7 +74,7 @@ struct SettingsSheet: View {
                     Text("Настройки хранятся локально. История, вкладки, cookie и адреса сайтов НИКОГДА не сохраняются на диск.")
                 }
             }
-            .navigationTitle("Приватность")
+            .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -67,6 +89,34 @@ struct SettingsSheet: View {
                 onSettingsChanged()
             }
         }
-        .preferredColorScheme(.dark)
+    }
+
+    private func accentSwatch(_ choice: AccentChoice) -> some View {
+        let selected = settings.accentRaw == choice.rawValue
+        return Button {
+            settings.accentRaw = choice.rawValue
+        } label: {
+            VStack(spacing: 6) {
+                Group {
+                    if let color = choice.color {
+                        Circle().fill(color)
+                    } else {
+                        Circle().fill(AngularGradient(
+                            colors: [.cyan, .purple, .pink, .orange, .mint, .cyan],
+                            center: .center
+                        ))
+                    }
+                }
+                .frame(width: 32, height: 32)
+                .padding(3)
+                .overlay(Circle().strokeBorder(selected ? Color.primary : .clear, lineWidth: 2))
+
+                Text(choice.rawValue)
+                    .font(.caption2)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

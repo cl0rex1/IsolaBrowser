@@ -12,7 +12,7 @@ struct TabSwitcherView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(red: 0.05, green: 0.06, blue: 0.10)
+                Color(.systemBackground)
                     .ignoresSafeArea()
 
                 ScrollView {
@@ -22,11 +22,11 @@ struct TabSwitcherView: View {
                                 .foregroundStyle(Color(red: 0.35, green: 0.78, blue: 0.98))
                             Text("Каждая вкладка использует собственный непересекающийся инкогнито-профиль в RAM.")
                                 .font(.caption)
-                                .foregroundStyle(Color.white.opacity(0.65))
+                                .foregroundStyle(Color.primary.opacity(0.65))
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
 
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(tabManager.tabs) { tab in
@@ -51,7 +51,6 @@ struct TabSwitcherView: View {
             }
             .navigationTitle("Изолированные вкладки (\(tabManager.tabs.count))")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
                     Button(role: .destructive) {
@@ -85,7 +84,6 @@ struct TabSwitcherView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }
 
@@ -111,15 +109,15 @@ private struct TabCardView: View {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.caption2.weight(.bold))
-                        .foregroundStyle(Color.white.opacity(0.7))
+                        .foregroundStyle(Color.primary.opacity(0.7))
                         .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.08), in: Circle())
+                        .background(Color.primary.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color.white.opacity(0.06))
+            .background(Color.primary.opacity(0.06))
 
             // Preview area
             ZStack {
@@ -136,12 +134,12 @@ private struct TabCardView: View {
                             .foregroundStyle(tab.profile.accentColor.opacity(0.85))
                         Text(tab.isShowingStartPage ? "Чистый профиль" : (tab.currentURL?.host ?? ""))
                             .font(.caption2)
-                            .foregroundStyle(Color.white.opacity(0.55))
+                            .foregroundStyle(Color.primary.opacity(0.55))
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 136)
-                    .background(Color(red: 0.08, green: 0.10, blue: 0.15))
+                    .background(Color(.tertiarySystemBackground))
                 }
             }
 
@@ -149,13 +147,13 @@ private struct TabCardView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tab.title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 HStack(spacing: 6) {
                     Text(tab.currentURL?.host ?? "RAM-контейнер")
                         .font(.caption2)
-                        .foregroundStyle(Color.white.opacity(0.5))
+                        .foregroundStyle(Color.primary.opacity(0.5))
                         .lineLimit(1)
 
                     Spacer(minLength: 2)
@@ -168,13 +166,13 @@ private struct TabCardView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(red: 0.10, green: 0.12, blue: 0.18))
+            .background(Color(.secondarySystemBackground))
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
-                    isActive ? tab.profile.accentColor : Color.white.opacity(0.12),
+                    isActive ? tab.profile.accentColor : Color.primary.opacity(0.12),
                     lineWidth: isActive ? 2 : 1
                 )
         )

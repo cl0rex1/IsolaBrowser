@@ -157,7 +157,6 @@ struct ProfileInspectorSheet: View {
                 await reloadReport()
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private func reloadReport() async {
