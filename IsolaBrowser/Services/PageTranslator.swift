@@ -43,8 +43,26 @@ final class PageTranslator {
     var targetLanguage: String { settings.translationTarget }
 
     /// `source` is the page language detected on the device; nil lets the engine guess.
+    /// Texts translated before (same target language) come from the cache and aren't sent again.
     func translate(_ texts: [String], source: String?) async throws -> [String] {
         guard !texts.isEmpty else { return [] }
+        let cache = TranslationCache.shared
+        let target = targetLanguage
+        var results = texts.map { cache.lookup($0, target: target) }
+        let missing = results.indices.filter { results[$0] == nil }
+        guard !missing.isEmpty else { return results.map { $0 ?? "" } }
+
+        let missingTexts = missing.map { texts[$0] }
+        let fresh = try await translateUncached(missingTexts, source: source)
+        guard fresh.count == missingTexts.count else { return fresh }
+        for (offset, index) in missing.enumerated() {
+            results[index] = fresh[offset]
+        }
+        cache.store(Array(zip(missingTexts, fresh)), target: target)
+        return results.map { $0 ?? "" }
+    }
+
+    private func translateUncached(_ texts: [String], source: String?) async throws -> [String] {
         if settings.translationEngine == .onDevice, !onDeviceFailed {
             do {
                 return try await onDevice.translate(texts, source: source, target: targetLanguage)
@@ -193,6 +211,100 @@ final class PageTranslator {
 
     nonisolated static func isSameLanguage(_ a: String, _ b: String) -> Bool {
         a.prefix(2).lowercased() == b.prefix(2).lowercased()
+    }
+}
+
+// MARK: - Cache
+
+/// Remembers translations, so revisited pages and repeated parts (menus, footers) translate
+/// instantly and aren't sent to a translator again. Kept in memory; written to a protected file
+/// in Caches only while "Запоминать переводы" is on. "Сжечь всё" wipes it.
+@MainActor
+final class TranslationCache: ObservableObject {
+    static let shared = TranslationCache()
+    static let persistKey = "isola.translate.cache"
+
+    @Published private(set) var count = 0
+    private var entries: [String: String] = [:]
+    private var order: [String] = []
+    private let limit: Int
+    private let fileURL: URL
+    private var saveTask: Task<Void, Never>?
+
+    init(
+        fileURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("isola-translations.json"),
+        limit: Int = 20_000
+    ) {
+        self.fileURL = fileURL
+        self.limit = limit
+        if Self.persists { load() }
+    }
+
+    static var persists: Bool {
+        UserDefaults.standard.object(forKey: persistKey) as? Bool ?? true
+    }
+
+    private static func key(_ text: String, _ target: String) -> String {
+        target + "\u{1F}" + text
+    }
+
+    func lookup(_ text: String, target: String) -> String? {
+        entries[Self.key(text, target)]
+    }
+
+    func store(_ pairs: [(String, String)], target: String) {
+        for (text, translated) in pairs {
+            let key = Self.key(text, target)
+            if entries.updateValue(translated, forKey: key) == nil {
+                order.append(key)
+            }
+        }
+        // ponytail: oldest-first eviction by insertion order (not LRU); fine at this size.
+        if order.count > limit {
+            let overflow = order.count - limit
+            order.prefix(overflow).forEach { entries.removeValue(forKey: $0) }
+            order.removeFirst(overflow)
+        }
+        count = entries.count
+        scheduleSave()
+    }
+
+    func clear() {
+        saveTask?.cancel()
+        entries.removeAll()
+        order.removeAll()
+        count = 0
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    /// "Запоминать переводы" turned off: keep this session's memory, drop the file.
+    func forgetOnDisk() {
+        saveTask?.cancel()
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    private func scheduleSave() {
+        guard Self.persists else { return }
+        saveTask?.cancel()
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let self, !Task.isCancelled, Self.persists else { return }
+            let rows = self.order.compactMap { key in self.entries[key].map { [key, $0] } }
+            guard let data = try? JSONSerialization.data(withJSONObject: rows) else { return }
+            // Encrypted by iOS while the phone is locked.
+            try? data.write(to: self.fileURL, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    private func load() {
+        guard let data = try? Data(contentsOf: fileURL),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String]] else { return }
+        for row in rows where row.count == 2 && entries[row[0]] == nil {
+            entries[row[0]] = row[1]
+            order.append(row[0])
+        }
+        count = entries.count
     }
 }
 

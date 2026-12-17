@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsSheet: View {
     @ObservedObject var settings: PrivacySettings
+    @ObservedObject private var translationCache = TranslationCache.shared
     let onSettingsChanged: () -> Void
     var onOpenURL: (URL) -> Void = { _ in }
 
@@ -194,6 +195,30 @@ struct SettingsSheet: View {
                     .disabled(settings.autoTranslate)
             } footer: {
                 Text("Автоперевод сразу переводит страницы на другом языке. Иначе сверху появится плашка «Перевести страницу?». Перевод идёт прямо на странице: сайт, вход в аккаунт и адрес не меняются.")
+            }
+
+            Section {
+                Toggle("Запоминать переводы", isOn: $settings.rememberTranslations)
+                    .onChange(of: settings.rememberTranslations) { remember in
+                        if !remember { translationCache.forgetOnDisk() }
+                    }
+                Button(role: .destructive) {
+                    Haptics.warning()
+                    translationCache.clear()
+                } label: {
+                    HStack {
+                        Text("Очистить сохранённые переводы")
+                        Spacer()
+                        Text("\(translationCache.count)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                .disabled(translationCache.count == 0)
+            } header: {
+                Text("Память переводов")
+            } footer: {
+                Text("Уже переведённые фразы берутся из памяти: страницы переводятся мгновенно и не отправляются в переводчик повторно. Память хранится зашифрованной на iPhone и стирается кнопкой «Сжечь всё». Если выключить запоминание, переводы живут только до закрытия приложения.")
             }
 
             Section {

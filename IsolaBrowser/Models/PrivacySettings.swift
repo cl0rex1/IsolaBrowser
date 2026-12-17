@@ -243,6 +243,7 @@ final class PrivacySettings: ObservableObject {
     @AppStorage("isola.translate.target") var translationTarget: String = TranslationLanguages.deviceDefault
     @AppStorage("isola.translate.auto") var autoTranslate: Bool = false
     @AppStorage("isola.translate.offer") var offerTranslation: Bool = true
+    @AppStorage(TranslationCache.persistKey) var rememberTranslations: Bool = true
 
     // Security
     @AppStorage("isola.httpsOnly") var httpsOnlyMode: Bool = true

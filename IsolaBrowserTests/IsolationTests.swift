@@ -180,4 +180,18 @@ final class IsolationTests: XCTestCase {
         XCTAssertEqual(BrowserTab.httpsVersion(of: URL(string: "http://example.com:8080/")!)?.absoluteString, "https://example.com:8080/")
         XCTAssertNil(BrowserTab.httpsVersion(of: URL(string: "https://example.com")!))
     }
+
+    func testTranslationCacheLookupAndEviction() {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("cache-test-\(UUID().uuidString).json")
+        let cache = TranslationCache(fileURL: file, limit: 2)
+        cache.store([("Hello", "Привет"), ("World", "Мир")], target: "ru")
+        XCTAssertEqual(cache.lookup("Hello", target: "ru"), "Привет")
+        XCTAssertNil(cache.lookup("Hello", target: "de"), "Cache is per target language")
+        cache.store([("Bye", "Пока")], target: "ru")
+        XCTAssertNil(cache.lookup("Hello", target: "ru"), "Oldest entry evicted past the limit")
+        XCTAssertEqual(cache.count, 2)
+        cache.clear()
+        XCTAssertEqual(cache.count, 0)
+        XCTAssertNil(cache.lookup("Bye", target: "ru"))
+    }
 }
