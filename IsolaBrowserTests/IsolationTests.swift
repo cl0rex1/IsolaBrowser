@@ -194,4 +194,18 @@ final class IsolationTests: XCTestCase {
         XCTAssertEqual(cache.count, 0)
         XCTAssertNil(cache.lookup("Bye", target: "ru"))
     }
+
+    func testCookieBlockRules() {
+        let rules = CookieBlockRule.parse("first_visit_time\n  # comment\n\nfirst_visit_vod@.Example.com \nbad@")
+        XCTAssertEqual(rules, [
+            CookieBlockRule(name: "first_visit_time", domain: nil),
+            CookieBlockRule(name: "first_visit_vod", domain: "example.com"),
+            CookieBlockRule(name: "bad", domain: nil)
+        ])
+        XCTAssertTrue(rules[0].matches(name: "first_visit_time", domain: ".any.site"))
+        XCTAssertFalse(rules[0].matches(name: "First_Visit_Time", domain: "any.site"), "Cookie names are case-sensitive")
+        XCTAssertTrue(rules[1].matches(name: "first_visit_vod", domain: ".video.example.com"))
+        XCTAssertFalse(rules[1].matches(name: "first_visit_vod", domain: "notexample.com"))
+        XCTAssertEqual(rules[1].line, "first_visit_vod@example.com")
+    }
 }

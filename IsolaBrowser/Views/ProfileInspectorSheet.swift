@@ -12,6 +12,11 @@ struct ProfileInspectorSheet: View {
     @State private var isLoadingReport = true
     @State private var refreshTurns = 0
     @State private var cleared = 0
+    @State private var siteCleared = 0
+    @AppStorage(CookieBlockRule.storageKey) private var blockRulesText = CookieBlockRule.defaultRulesText
+    @AppStorage(CookieBlockRule.enabledKey) private var blockEnabled = true
+
+    private var blockRules: [CookieBlockRule] { CookieBlockRule.parse(blockRulesText) }
 
     private var color: Color { tab.profile.accentColor }
 
@@ -141,6 +146,17 @@ struct ProfileInspectorSheet: View {
                 onResetProfile()
                 dismiss()
             }
+            if let host = tab.currentURL?.host, !tab.isShowingStartPage {
+                Divider().padding(.leading, 60)
+                actionRow("Очистить данные сайта", subtitle: "\(host): cookie, localStorage, IndexedDB", icon: "eraser", tint: .pink, bounceValue: siteCleared) {
+                    Haptics.success()
+                    siteCleared += 1
+                    Task {
+                        await tab.clearCurrentSiteData()
+                        await reloadReport()
+                    }
+                }
+            }
             Divider().padding(.leading, 60)
             actionRow("Очистить данные вкладки", subtitle: "Cookie и кэш только этого профиля", icon: "trash", tint: .orange, bounceValue: cleared) {
                 Haptics.success()
@@ -200,18 +216,22 @@ struct ProfileInspectorSheet: View {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if let cookies = report?.cookies, !cookies.isEmpty {
                 ForEach(Array(cookies.enumerated()), id: \.offset) { _, cookie in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(cookie.name)
-                                .font(.subheadline.monospaced().weight(.semibold))
-                                .lineLimit(1)
-                            Spacer()
-                            if cookie.isSecure { tag("Secure", color: .green) }
-                            if cookie.isHTTPOnly { tag("HttpOnly", color: .blue) }
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(cookie.name)
+                                    .font(.subheadline.monospaced().weight(.semibold))
+                                    .lineLimit(1)
+                                Spacer()
+                                if isBlocked(cookie) { tag("Блок", color: .red) }
+                                if cookie.isSecure { tag("Secure", color: .green) }
+                                if cookie.isHTTPOnly { tag("HttpOnly", color: .blue) }
+                            }
+                            Text(cookie.domain + cookie.path)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        Text(cookie.domain + cookie.path)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        cookieMenu(cookie)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
@@ -220,6 +240,60 @@ struct ProfileInspectorSheet: View {
             } else {
                 emptyRow("Здесь пока пусто — cookie нет", icon: "sparkles")
             }
+        }
+    }
+
+    private func cookieMenu(_ cookie: HTTPCookie) -> some View {
+        Menu {
+            Button(role: .destructive) {
+                Haptics.tap()
+                Task {
+                    await tab.deleteCookie(cookie)
+                    await reloadReport()
+                }
+            } label: {
+                Label("Удалить", systemImage: "trash")
+            }
+            if !isBlocked(cookie) {
+                Button {
+                    block(cookie, domain: siteDomain(of: cookie))
+                } label: {
+                    Label("Блокировать на этом сайте", systemImage: "hand.raised")
+                }
+                Button {
+                    block(cookie, domain: nil)
+                } label: {
+                    Label("Блокировать везде", systemImage: "hand.raised.fill")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Действия с cookie \(cookie.name)")
+    }
+
+    private func isBlocked(_ cookie: HTTPCookie) -> Bool {
+        blockEnabled && blockRules.contains { $0.matches(name: cookie.name, domain: cookie.domain) }
+    }
+
+    private func siteDomain(of cookie: HTTPCookie) -> String {
+        cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+    }
+
+    /// Adds a rule and deletes the cookie right away; future attempts to set it are dropped too.
+    private func block(_ cookie: HTTPCookie, domain: String?) {
+        Haptics.success()
+        let rule = CookieBlockRule(name: cookie.name, domain: domain)
+        let trimmed = blockRulesText.trimmingCharacters(in: .whitespacesAndNewlines)
+        blockRulesText = trimmed.isEmpty ? rule.line : trimmed + "\n" + rule.line
+        blockEnabled = true
+        Task {
+            await tab.purgeBlockedCookies()
+            await reloadReport()
         }
     }
 

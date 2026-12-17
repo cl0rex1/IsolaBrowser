@@ -130,6 +130,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
         installMediaScriptHandler(on: config.userContentController)
         installTranslateHandler(on: config.userContentController)
+        isolatedStore.httpCookieStore.add(self)
         configureWebViewDelegatesAndObservers()
         applyPageSettings()
         if settings.alwaysDesktopMode {
@@ -712,6 +713,51 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         )
     }
 
+    // MARK: - Cookie control
+
+    /// Deletes every cookie matching the user's block rules from this tab's store.
+    /// Runs whenever the store changes and before each navigation, so a blocked cookie
+    /// is gone before the next page request could send it back.
+    func purgeBlockedCookies() async {
+        let rules = CookieBlockRule.current
+        guard !rules.isEmpty, !isDestroyed else { return }
+        let blocked = await fetchAllCookies().filter { cookie in
+            rules.contains { $0.matches(name: cookie.name, domain: cookie.domain) }
+        }
+        for cookie in blocked {
+            await deleteCookie(cookie)
+        }
+    }
+
+    func deleteCookie(_ cookie: HTTPCookie) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            dataStore.httpCookieStore.delete(cookie) { continuation.resume() }
+        }
+        await refreshCookieCount()
+    }
+
+    /// Clears cookies, localStorage, sessionStorage, IndexedDB and cache of the current site
+    /// (and its subdomains) in this tab only, then reloads it — like a first visit.
+    func clearCurrentSiteData() async {
+        guard let host = currentURL?.host?.lowercased() else { return }
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        let records: [WKWebsiteDataRecord] = await withCheckedContinuation { continuation in
+            dataStore.fetchDataRecords(ofTypes: types) { continuation.resume(returning: $0) }
+        }
+        let siteRecords = records.filter { Self.isSameSite($0.displayName.lowercased(), host) }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            dataStore.removeData(ofTypes: types, for: siteRecords) { continuation.resume() }
+        }
+        for cookie in await fetchAllCookies() {
+            let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            if Self.isSameSite(domain, host) {
+                await deleteCookie(cookie)
+            }
+        }
+        await refreshCookieCount()
+        reload()
+    }
+
     /// Wipes all cookies & storage inside ONLY this tab's profile without touching other tabs.
     func clearThisTabDataOnly() async {
         await Self.purgeDataStore(dataStore)
@@ -763,6 +809,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         self.estimatedProgress = 0
         self.snapshot = nil
 
+        oldStore.httpCookieStore.remove(self)
+        newStore.httpCookieStore.add(self)
         installMediaScriptHandler(on: newConfig.userContentController)
         installTranslateHandler(on: newConfig.userContentController)
         configureWebViewDelegatesAndObservers()
@@ -916,6 +964,14 @@ extension BrowserTab: WKNavigationDelegate {
             }
         }
 
+        // Make sure blocked cookies are gone before the request leaves.
+        if !CookieBlockRule.current.isEmpty {
+            Task {
+                await purgeBlockedCookies()
+                decisionHandler(.allow)
+            }
+            return
+        }
         decisionHandler(.allow)
     }
 
@@ -1042,5 +1098,13 @@ private final class WeakScriptMessageProxy: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         handler(message)
+    }
+}
+
+// MARK: - WKHTTPCookieStoreObserver
+
+extension BrowserTab: WKHTTPCookieStoreObserver {
+    func cookiesDidChange(in cookieStore: WKHTTPCookieStore) {
+        Task { await purgeBlockedCookies() }
     }
 }

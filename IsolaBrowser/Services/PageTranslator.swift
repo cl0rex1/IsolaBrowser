@@ -218,7 +218,8 @@ final class PageTranslator {
 
 /// Remembers translations, so revisited pages and repeated parts (menus, footers) translate
 /// instantly and aren't sent to a translator again. Kept in memory; written to a protected file
-/// in Caches only while "Запоминать переводы" is on. "Сжечь всё" wipes it.
+/// in Application Support while "Запоминать переводы" is on. Survives "Сжечь всё" on purpose;
+/// only the settings button clears it.
 @MainActor
 final class TranslationCache: ObservableObject {
     static let shared = TranslationCache()
@@ -232,13 +233,23 @@ final class TranslationCache: ObservableObject {
     private var saveTask: Task<Void, Never>?
 
     init(
-        fileURL: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("isola-translations.json"),
+        fileURL: URL = TranslationCache.defaultFileURL,
         limit: Int = 20_000
     ) {
         self.fileURL = fileURL
         self.limit = limit
         if Self.persists { load() }
+    }
+
+    /// Application Support, not Caches: iOS may purge Caches when storage runs low.
+    static var defaultFileURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var url = dir.appendingPathComponent("isola-translations.json")
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return url
     }
 
     static var persists: Bool {

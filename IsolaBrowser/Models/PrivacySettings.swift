@@ -226,6 +226,8 @@ final class PrivacySettings: ObservableObject {
     @AppStorage("isola.searchEngine") var searchEngineRaw: String = SearchEngine.duckDuckGo.rawValue
     @AppStorage("isola.trackerBlockerEnabled") var trackerBlockerEnabled: Bool = true
     @AppStorage("isola.stripTrackingParameters") var stripTrackingParameters: Bool = true
+    @AppStorage(CookieBlockRule.enabledKey) var cookieBlockEnabled: Bool = true
+    @AppStorage(CookieBlockRule.storageKey) var cookieBlockRulesText: String = CookieBlockRule.defaultRulesText
     @AppStorage("isola.upgradeToHTTPS") var upgradeToHTTPS: Bool = true
     @AppStorage("isola.javascriptEnabled") var javascriptEnabled: Bool = true
     @AppStorage("isola.privacyShieldInSwitcher") var privacyShieldInSwitcher: Bool = true
@@ -309,6 +311,50 @@ final class PrivacySettings: ObservableObject {
             searchEngineRaw = newValue.rawValue
         }
     }
+}
+
+/// Cookies the browser deletes as soon as a site sets them (HttpOnly included: the native
+/// cookie store sees every cookie). One rule per line: `name` for any site, `name@domain`
+/// for one site and its subdomains. Lines starting with `#` are comments.
+struct CookieBlockRule: Hashable {
+    let name: String
+    let domain: String?
+
+    static let storageKey = "isola.cookieBlock.rules"
+    static let enabledKey = "isola.cookieBlock.enabled"
+    static let defaultRulesText = "first_visit_time\nfirst_visit_vod"
+
+    static func parse(_ text: String) -> [CookieBlockRule] {
+        text.split(whereSeparator: \.isNewline).compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return nil }
+            let parts = trimmed.split(separator: "@", maxSplits: 1).map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }
+            guard let name = parts.first, !name.isEmpty else { return nil }
+            let domain = parts.count > 1
+                ? parts[1].lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                : nil
+            return CookieBlockRule(name: name, domain: domain?.isEmpty == true ? nil : domain)
+        }
+    }
+
+    /// Active rules, or none when blocking is switched off.
+    static var current: [CookieBlockRule] {
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: enabledKey) as? Bool ?? true else { return [] }
+        return parse(defaults.string(forKey: storageKey) ?? defaultRulesText)
+    }
+
+    func matches(name cookieName: String, domain cookieDomain: String) -> Bool {
+        guard cookieName == name else { return false }
+        guard let domain else { return true }
+        let host = cookieDomain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host == domain || host.hasSuffix("." + domain)
+    }
+
+    /// Text line for this rule, used when the user blocks a cookie from the inspector.
+    var line: String { domain.map { "\(name)@\($0)" } ?? name }
 }
 
 enum URLSanitizer {

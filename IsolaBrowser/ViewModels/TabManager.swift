@@ -144,7 +144,6 @@ final class TabManager: ObservableObject {
 
     /// Instantly destroys EVERY open tab and all ephemeral profiles, then starts a single clean tab.
     func burnAllTabs(silent: Bool = false) {
-        TranslationCache.shared.clear()
         let oldTabs = tabs
         tabs.removeAll()
         activeTabID = nil
