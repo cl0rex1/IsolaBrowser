@@ -5,6 +5,7 @@ struct BottomToolbarView: View {
     @ObservedObject var tab: BrowserTab
     let tabCount: Int
     let accent: Color
+    let isProxyActive: Bool
     let isCollapsed: Bool
     @Binding var addressText: String
     @Binding var isEditingAddress: Bool
@@ -30,14 +31,6 @@ struct BottomToolbarView: View {
     private var displayHost: String {
         if tab.isShowingStartPage { return "Поиск или адрес" }
         if tab.isShowingIsolationTest { return "isola://isolation-test" }
-        if tab.isTranslated, let host = tab.currentURL?.host {
-            // "en-wikipedia-org.translate.goog" → "en.wikipedia.org" ("--" encodes a literal "-")
-            return host
-                .replacingOccurrences(of: ".translate.goog", with: "")
-                .replacingOccurrences(of: "--", with: "\u{1}")
-                .replacingOccurrences(of: "-", with: ".")
-                .replacingOccurrences(of: "\u{1}", with: "-")
-        }
         let host = tab.currentURL?.host ?? tab.currentURL?.absoluteString ?? "Поиск или адрес"
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
@@ -194,13 +187,23 @@ struct BottomToolbarView: View {
         .overlay(alignment: .bottom) {
             progressLine.padding(.horizontal, 22).offset(y: -1)
         }
-        .animation(.isolaSnappy, value: tab.isTranslated)
+        .animation(.isolaSnappy, value: tab.translationState)
         .animation(.isolaSnappy, value: tab.profile.id)
     }
 
     @ViewBuilder
     private var statusIcon: some View {
-        if tab.isTranslated {
+        if isProxyActive && !tab.isShowingStartPage {
+            Image(systemName: "lock.shield.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.green)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("Через прокси")
+        }
+        if tab.translationState == .translating {
+            TranslatingIcon(color: accent)
+                .transition(.scale.combined(with: .opacity))
+        } else if tab.translationState == .translated {
             Image(systemName: "character.bubble.fill")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(accent)
@@ -382,5 +385,22 @@ struct BottomToolbarView: View {
         .buttonStyle(PressScaleStyle())
         .disabled(disabled)
         .accessibilityLabel(label)
+    }
+}
+
+/// Translation-in-progress glyph that gently breathes.
+private struct TranslatingIcon: View {
+    let color: Color
+    @State private var dim = false
+
+    var body: some View {
+        Image(systemName: "character.bubble")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(color)
+            .opacity(dim ? 0.35 : 1)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true }
+            }
+            .accessibilityLabel("Идёт перевод")
     }
 }

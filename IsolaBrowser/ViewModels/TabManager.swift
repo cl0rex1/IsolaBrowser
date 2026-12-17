@@ -15,6 +15,7 @@ final class TabManager: ObservableObject {
 
     let settings: PrivacySettings
     let trackerBlocker: TrackerBlocker
+    let translator: PageTranslator
 
     private var colorCounter: Int = 0
     private var toastDismissTask: Task<Void, Never>?
@@ -29,6 +30,7 @@ final class TabManager: ObservableObject {
         let resolvedBlocker = trackerBlocker ?? TrackerBlocker()
         self.settings = resolvedSettings
         self.trackerBlocker = resolvedBlocker
+        self.translator = PageTranslator(settings: resolvedSettings)
 
         // Always start with one clean, isolated tab.
         let initial = createIsolatedTab(activate: true)
@@ -68,6 +70,11 @@ final class TabManager: ObservableObject {
             Task { @MainActor [weak self] in
                 self?.createIsolatedTab(url: targetURL, activate: true)
             }
+        }
+
+        tab.translator = translator
+        tab.onToast = { [weak self] message in
+            self?.showToast(message)
         }
 
         tab.onJavaScriptDialog = { [weak self] dialog in
@@ -170,6 +177,8 @@ final class TabManager: ObservableObject {
                 tab.applyContentRuleList(ruleList, enabled: shouldBlock)
                 tab.applyJavaScriptSetting(settings.javascriptEnabled)
                 tab.applyOverlayBypassSetting(settings.antiOverlayBypassEnabled)
+                tab.applyProxySettings()
+                tab.applyPageSettings()
                 if settings.turboSpeedModeEnabled && tab.id != activeTabID {
                     tab.setMediaSuspended(true)
                 } else {

@@ -59,8 +59,33 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     @Published private(set) var lastErrorMessage: String?
     @Published private(set) var detectedMediaURL: URL?
 
-    private var detectedMediaReferer: String?
     private var mediaProxy: WeakScriptMessageProxy?
+
+    enum TranslationState: Equatable {
+        case idle, translating, translated
+    }
+
+    /// In-page translation status of the current document.
+    @Published private(set) var translationState: TranslationState = .idle
+    /// Language code of a foreign page we offer to translate (drives the banner).
+    @Published private(set) var translationOffer: String?
+
+    /// Shared translator owned by `TabManager`.
+    weak var translator: PageTranslator?
+    var onToast: ((String) -> Void)?
+
+    private var translateProxy: WeakScriptMessageProxy?
+    /// After a manual translation, further pages in this language are translated automatically.
+    private var stickySourceLanguage: String?
+    private var pageLanguage: String?
+    private var translationQueue: [(id: Int, texts: [String])] = []
+    private var translationWorker: Task<Void, Never>?
+
+    /// HTTPS-only mode: an `http://` page whose secure version failed, waiting for the user's decision.
+    @Published private(set) var insecureBlockedURL: URL?
+    /// Hosts the user explicitly allowed over plain HTTP, for this tab's lifetime only.
+    private var httpAllowedHosts: Set<String> = []
+    private var pendingHTTPSUpgrade: URL?
 
     /// Dedicated ephemeral data store unique to THIS tab.
     private(set) var dataStore: WKWebsiteDataStore
@@ -104,18 +129,44 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         super.init()
 
         installMediaScriptHandler(on: config.userContentController)
+        installTranslateHandler(on: config.userContentController)
         configureWebViewDelegatesAndObservers()
+        applyPageSettings()
+        if settings.alwaysDesktopMode {
+            isDesktopMode = true
+            webView.customUserAgent = Self.desktopUserAgent
+        }
+    }
+
+    private static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+
+    private func installTranslateHandler(on controller: WKUserContentController) {
+        controller.removeScriptMessageHandler(forName: PageTranslateScript.handlerName, contentWorld: IsolaScriptWorld.world)
+        let proxy = WeakScriptMessageProxy { [weak self] message in
+            guard message.frameInfo.isMainFrame,
+                  message.world == IsolaScriptWorld.world,
+                  let body = message.body as? [String: Any] else { return }
+            Task { @MainActor [weak self] in
+                self?.handleTranslateMessage(body)
+            }
+        }
+        translateProxy = proxy
+        // Registered only in the isolated world: page scripts can't see or call it.
+        controller.add(proxy, contentWorld: IsolaScriptWorld.world, name: PageTranslateScript.handlerName)
     }
 
     private func installMediaScriptHandler(on controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: OverlayBypassScript.mediaMessageHandlerName)
         let proxy = WeakScriptMessageProxy { [weak self] message in
+            // Page-world handler: any site script can call it, so only plain web URLs are accepted.
             guard let body = message.body as? [String: Any],
                   let urlString = body["url"] as? String,
-                  let url = URL(string: urlString) else {
+                  urlString.count < 4096,
+                  let url = URL(string: urlString),
+                  let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+                  url.host != nil else {
                 return
             }
-            let referer = body["referer"] as? String
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 // Prefer HLS master/media playlists (.m3u8) over auxiliary mp4 clips
@@ -125,7 +176,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
                     return
                 }
                 self.detectedMediaURL = url
-                self.detectedMediaReferer = referer
             }
         }
         self.mediaProxy = proxy
@@ -150,15 +200,29 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         if (settings.trackerBlockerEnabled || settings.turboSpeedModeEnabled), let ruleList = contentRuleList {
             userContentController.add(ruleList)
         }
-        userContentController.addUserScript(
-            OverlayBypassScript.makeUserScript(antiOverlayEnabled: settings.antiOverlayBypassEnabled)
-        )
+        installUserScripts(on: userContentController, antiOverlay: settings.antiOverlayBypassEnabled)
         config.userContentController = userContentController
+        config.preferences.isFraudulentWebsiteWarningEnabled = true
+        if #available(iOS 17.0, *) {
+            dataStore.proxyConfigurations = settings.proxyConfigurations()
+        }
         return config
+    }
+
+    private static func installUserScripts(on controller: WKUserContentController, antiOverlay: Bool) {
+        controller.removeAllUserScripts()
+        controller.addUserScript(OverlayBypassScript.mediaHookScript())
+        if let overlay = OverlayBypassScript.overlayScript(enabled: antiOverlay) {
+            controller.addUserScript(overlay)
+        }
+        controller.addUserScript(PageTranslateScript.makeUserScript())
     }
 
     private static func makeWebView(configuration: WKWebViewConfiguration) -> WKWebView {
         let wv = WKWebView(frame: .zero, configuration: configuration)
+        if #available(iOS 16.4, *) {
+            wv.isInspectable = false
+        }
         wv.allowsBackForwardNavigationGestures = true
         wv.allowsLinkPreview = false
         wv.isOpaque = false
@@ -254,8 +318,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
         isShowingStartPage = false
         isShowingIsolationTest = false
+        insecureBlockedURL = nil
+        pendingHTTPSUpgrade = nil
         detectedMediaURL = nil
-        detectedMediaReferer = nil
         currentURL = finalURL
         title = finalURL.host ?? finalURL.absoluteString
         isSecure = finalURL.scheme?.lowercased() == "https"
@@ -304,41 +369,143 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
 
     // MARK: - Translation
 
-    /// URL the user was on before translating; used by "Показать оригинал".
-    @Published private(set) var untranslatedURL: URL?
+    var isTranslated: Bool { translationState != .idle }
 
-    var isTranslated: Bool {
-        currentURL?.host?.lowercased().hasSuffix(".translate.goog") == true
-    }
-
-    /// Routes the page through Google's web proxy, which keeps translating as you follow links.
-    /// The request still runs inside this tab's isolated profile.
     func toggleTranslation() {
         if isTranslated {
-            if let original = untranslatedURL {
-                untranslatedURL = nil
-                load(url: original)
-            } else {
-                goBack()
-            }
-            return
+            showOriginal()
+        } else {
+            translatePage()
         }
-        guard !isShowingStartPage, !isShowingIsolationTest,
-              let url = currentURL, let translated = Self.translationURL(for: url) else { return }
-        load(url: translated)
-        untranslatedURL = url
     }
 
-    static func translationURL(for url: URL, targetLanguage: String? = nil) -> URL? {
-        guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return nil }
-        let lang = targetLanguage ?? Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "ru"
-        var components = URLComponents(string: "https://translate.google.com/translate")!
-        components.queryItems = [
-            URLQueryItem(name: "sl", value: "auto"),
-            URLQueryItem(name: "tl", value: lang),
-            URLQueryItem(name: "u", value: url.absoluteString)
-        ]
+    func translatePage() {
+        guard !isShowingStartPage, !isShowingIsolationTest, translator != nil else { return }
+        translationOffer = nil
+        stickySourceLanguage = pageLanguage ?? stickySourceLanguage
+        translationState = .translating
+        runIsolated(PageTranslateScript.startJS)
+    }
+
+    func showOriginal() {
+        stickySourceLanguage = nil
+        resetTranslation()
+        runIsolated(PageTranslateScript.restoreJS)
+    }
+
+    func dismissTranslationOffer() {
+        translationOffer = nil
+    }
+
+    /// New document: forget batches from the old page (the script state is gone with it).
+    private func resetTranslation() {
+        translationWorker?.cancel()
+        translationWorker = nil
+        translationQueue.removeAll()
+        translationState = .idle
+        translationOffer = nil
+    }
+
+    private func handleTranslateMessage(_ body: [String: Any]) {
+        guard !isDestroyed, let settings else { return }
+        switch body["type"] as? String {
+        case "lang":
+            let sample = body["sample"] as? String ?? ""
+            let htmlLang = body["lang"] as? String ?? ""
+            guard let language = PageTranslator.detectLanguage(sample: sample, htmlLang: htmlLang) else { return }
+            pageLanguage = language
+            guard !isShowingIsolationTest,
+                  !PageTranslator.isSameLanguage(language, settings.translationTarget),
+                  translationState == .idle else { return }
+            // Login / payment / code pages are never sent to a translator without an explicit tap.
+            let sensitive = body["sensitive"] as? Bool ?? false
+            let wantsAuto = settings.autoTranslate || stickySourceLanguage.map({ PageTranslator.isSameLanguage($0, language) }) == true
+            if wantsAuto && !(sensitive && settings.translationEngine == .google) {
+                translatePage()
+            } else if settings.offerTranslation {
+                translationOffer = language
+            }
+        case "batch":
+            guard translationState != .idle,
+                  let id = body["id"] as? Int,
+                  let texts = body["texts"] as? [String] else { return }
+            translationQueue.append((id, texts))
+            startTranslationWorkerIfNeeded()
+        default:
+            break
+        }
+    }
+
+    /// Batches go one at a time so the visible part of the page (sent first) finishes first.
+    private func startTranslationWorkerIfNeeded() {
+        guard translationWorker == nil else { return }
+        translationWorker = Task { [weak self] in
+            while let self, !Task.isCancelled, !self.translationQueue.isEmpty {
+                let batch = self.translationQueue.removeFirst()
+                guard let translator = self.translator else { break }
+                do {
+                    let translated = try await translator.translate(batch.texts)
+                    guard !Task.isCancelled, self.translationState != .idle,
+                          let js = PageTranslateScript.applyJS(batchID: batch.id, texts: translated) else { break }
+                    self.runIsolated(js)
+                    self.translationState = .translated
+                } catch {
+                    if !Task.isCancelled, self.translationState == .translating {
+                        self.onToast?("Не удалось перевести: \(error.localizedDescription)")
+                        self.showOriginal()
+                    }
+                    break
+                }
+            }
+            self?.translationWorker = nil
+        }
+    }
+
+    // MARK: - HTTPS-only
+
+    /// User chose to open a site without HTTPS; allowed for this host in this tab only.
+    func openInsecureAnyway() {
+        guard let url = insecureBlockedURL, let host = url.host?.lowercased() else { return }
+        httpAllowedHosts.insert(host)
+        insecureBlockedURL = nil
+        load(url: url)
+    }
+
+    func dismissInsecureWarning() {
+        insecureBlockedURL = nil
+    }
+
+    nonisolated static func httpsVersion(of url: URL) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.scheme?.lowercased() == "http" else { return nil }
+        components.scheme = "https"
+        if components.port == 80 { components.port = nil }
         return components.url
+    }
+
+    /// Runs browser JS in the isolated world, where page scripts can't tamper with it.
+    private func runIsolated(_ js: String) {
+        webView.evaluateJavaScript(js, in: nil, in: IsolaScriptWorld.world, completionHandler: nil)
+    }
+
+    private func evaluateIsolated(_ js: String) async -> Any? {
+        await withCheckedContinuation { continuation in
+            webView.evaluateJavaScript(js, in: nil, in: IsolaScriptWorld.world) { result in
+                continuation.resume(returning: try? result.get())
+            }
+        }
+    }
+
+    func applyPageSettings() {
+        guard let settings else { return }
+        webView.pageZoom = CGFloat(max(50, min(200, settings.pageZoomPercent))) / 100
+    }
+
+    func applyProxySettings() {
+        guard let settings else { return }
+        if #available(iOS 17.0, *) {
+            dataStore.proxyConfigurations = settings.proxyConfigurations()
+        }
     }
 
     func stopLoading() {
@@ -349,7 +516,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     func toggleDesktopMode() {
         isDesktopMode.toggle()
         if isDesktopMode {
-            webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+            webView.customUserAgent = Self.desktopUserAgent
         } else {
             webView.customUserAgent = nil
         }
@@ -369,9 +536,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     }
 
     func applyOverlayBypassSetting(_ enabled: Bool) {
-        let controller = webView.configuration.userContentController
-        controller.removeAllUserScripts()
-        controller.addUserScript(OverlayBypassScript.makeUserScript(antiOverlayEnabled: enabled))
+        Self.installUserScripts(on: webView.configuration.userContentController, antiOverlay: enabled)
     }
 
     /// Suspends background tab media playback to save bandwidth and CPU for the active tab.
@@ -384,50 +549,71 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     func buildNativeVideoStream() async -> DetectedVideoStream? {
         var streamURL = detectedMediaURL
 
-        if streamURL == nil {
-            if let extracted = try? await webView.evaluateJavaScript(OverlayBypassScript.extractActiveMediaJS) as? String,
-               !extracted.isEmpty,
-               let parsed = URL(string: extracted) {
-                streamURL = parsed
-                detectedMediaURL = parsed
-            }
+        if streamURL == nil,
+           let extracted = await evaluateIsolated(OverlayBypassScript.extractActiveMediaJS) as? String,
+           let parsed = URL(string: extracted),
+           let scheme = parsed.scheme?.lowercased(), ["http", "https"].contains(scheme) {
+            streamURL = parsed
+            detectedMediaURL = parsed
         }
 
         guard let finalURL = streamURL else { return nil }
-        _ = try? await webView.evaluateJavaScript(OverlayBypassScript.pauseAllMediaJS)
+        runIsolated(OverlayBypassScript.pauseAllMediaJS)
 
-        let allCookies = await fetchAllCookies()
-        let host = finalURL.host?.lowercased() ?? ""
-        let matchingCookies = allCookies.filter { cookie in
-            let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
+        // Cookies go only to the site the user is on (and its subdomains/CDN on the same
+        // registrable domain). A forged stream URL pointing elsewhere gets no cookies.
+        var cookieHeader: String?
+        let streamHost = finalURL.host?.lowercased() ?? ""
+        if let pageHost = currentURL?.host?.lowercased(),
+           Self.isSameSite(streamHost, pageHost),
+           finalURL.scheme?.lowercased() == "https" {
+            let matching = await fetchAllCookies().filter { cookie in
+                let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return !domain.isEmpty && (streamHost == domain || streamHost.hasSuffix("." + domain))
+            }
+            if !matching.isEmpty {
+                cookieHeader = matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+            }
         }
-        let cookieHeader = matchingCookies.isEmpty
-            ? nil
-            : matchingCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
 
         let ua: String?
         if let customUA = webView.customUserAgent {
             ua = customUA
         } else {
-            ua = try? await webView.evaluateJavaScript("navigator.userAgent") as? String
+            ua = await evaluateIsolated("navigator.userAgent") as? String
         }
 
         return DetectedVideoStream(
             url: finalURL,
-            referer: detectedMediaReferer ?? currentURL?.absoluteString,
+            referer: currentURL?.absoluteString,
             userAgent: ua,
             cookieHeader: cookieHeader
         )
     }
 
+    /// Same registrable domain, e.g. `video.cdn.example.com` vs `www.example.com`.
+    // ponytail: heuristic without the Public Suffix List — two-letter TLDs with a short second
+    // label (co.uk, com.br) use three labels. Errs towards "different site" (no cookies sent).
+    nonisolated static func isSameSite(_ a: String, _ b: String) -> Bool {
+        func site(_ host: String) -> String {
+            let labels = host.split(separator: ".")
+            guard labels.count > 2 else { return host }
+            let tld = labels[labels.count - 1], second = labels[labels.count - 2]
+            let take = (tld.count == 2 && second.count <= 3) ? 3 : 2
+            return labels.suffix(take).joined(separator: ".")
+        }
+        guard !a.isEmpty, !b.isEmpty else { return false }
+        return site(a) == site(b)
+    }
+
     // MARK: - Find in Page
 
     func findInPage(_ query: String) async -> Int {
-        let escaped = query
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-            .replacingOccurrences(of: "\n", with: " ")
+        // JSON-encode the query so no character can break out of the JS string literal.
+        let escaped = query.trimmingCharacters(in: .newlines)
+        let literal = (try? JSONSerialization.data(withJSONObject: [escaped]))
+            .flatMap { String(data: $0, encoding: .utf8) }
+            .map { String($0.dropFirst().dropLast()) } ?? "\"\""
 
         let js: String
         if escaped.isEmpty {
@@ -449,7 +635,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
                     parent.replaceChild(document.createTextNode(el.textContent), el);
                     parent.normalize();
                 });
-                var query = '\(escaped)'.toLowerCase();
+                var query = \(literal).toLowerCase();
                 var count = 0;
                 var firstMark = null;
                 var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
@@ -490,12 +676,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
             """
         }
 
-        do {
-            let result = try await webView.evaluateJavaScript(js)
-            return result as? Int ?? 0
-        } catch {
-            return 0
-        }
+        return await evaluateIsolated(js) as? Int ?? 0
     }
 
     // MARK: - Sandbox Inspection & Per-Tab Reset
@@ -553,6 +734,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         oldWebView.navigationDelegate = nil
         oldWebView.uiDelegate = nil
         oldWebView.configuration.userContentController.removeScriptMessageHandler(forName: OverlayBypassScript.mediaMessageHandlerName)
+        oldWebView.configuration.userContentController.removeScriptMessageHandler(forName: PageTranslateScript.handlerName, contentWorld: IsolaScriptWorld.world)
+        resetTranslation()
+        stickySourceLanguage = nil
         oldWebView.removeFromSuperview()
 
         Task {
@@ -574,14 +758,16 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         self.webView = newWebView
         self.cookieCount = 0
         self.detectedMediaURL = nil
-        self.detectedMediaReferer = nil
         self.canGoBack = false
         self.canGoForward = false
         self.estimatedProgress = 0
         self.snapshot = nil
 
         installMediaScriptHandler(on: newConfig.userContentController)
+        installTranslateHandler(on: newConfig.userContentController)
         configureWebViewDelegatesAndObservers()
+        applyPageSettings()
+        if isDesktopMode { newWebView.customUserAgent = Self.desktopUserAgent }
 
         if wasIsolationTest {
             loadIsolationTestPage()
@@ -621,7 +807,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
         webView.configuration.userContentController.removeAllUserScripts()
         webView.configuration.userContentController.removeAllContentRuleLists()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: OverlayBypassScript.mediaMessageHandlerName)
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: PageTranslateScript.handlerName, contentWorld: IsolaScriptWorld.world)
         mediaProxy = nil
+        translateProxy = nil
+        translationWorker?.cancel()
         webView.loadHTMLString("", baseURL: nil)
         webView.removeFromSuperview()
 
@@ -665,14 +854,41 @@ extension BrowserTab: WKNavigationDelegate {
             return
         }
 
-        // External non-web schemes (tel:, mailto:, etc.)
-        if let scheme = url.scheme?.lowercased(),
-           !["http", "https", "about", "data", "blob"].contains(scheme) {
-            if ["mailto", "tel", "sms"].contains(scheme) {
+        let scheme = url.scheme?.lowercased() ?? ""
+        let isMainFrame = navigationAction.targetFrame?.isMainFrame == true
+
+        // External non-web schemes (tel:, mailto:, sms:) open other apps only on a real tap.
+        if !["http", "https", "about", "data", "blob"].contains(scheme) {
+            if ["mailto", "tel", "sms"].contains(scheme), navigationAction.navigationType == .linkActivated {
                 UIApplication.shared.open(url)
             }
             decisionHandler(.cancel)
             return
+        }
+
+        // Top-level data: pages are a classic phishing trick (fake login with no real origin).
+        if scheme == "data", isMainFrame {
+            decisionHandler(.cancel)
+            return
+        }
+
+        // HTTPS-only: try the secure version first; fall back only if the user agrees.
+        if isMainFrame, scheme == "http", settings?.httpsOnlyMode == true,
+           let host = url.host?.lowercased(), !httpAllowedHosts.contains(host) {
+            if pendingHTTPSUpgrade?.host?.lowercased() == host {
+                // The secure version redirected back to http: the site has no working HTTPS.
+                decisionHandler(.cancel)
+                insecureBlockedURL = pendingHTTPSUpgrade
+                pendingHTTPSUpgrade = nil
+                return
+            }
+            if let secure = Self.httpsVersion(of: url) {
+                decisionHandler(.cancel)
+                pendingHTTPSUpgrade = url
+                insecureBlockedURL = nil
+                webView.load(URLRequest(url: secure))
+                return
+            }
         }
 
         // Strip tracking parameters on user-initiated main-frame link clicks
@@ -703,6 +919,14 @@ extension BrowserTab: WKNavigationDelegate {
         decisionHandler(.allow)
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        // A new document replaced the old DOM; its language is reported again after load.
+        resetTranslation()
+        pageLanguage = nil
+        pendingHTTPSUpgrade = nil
+        insecureBlockedURL = nil
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         lastErrorMessage = nil
         refreshControl?.endRefreshing()
@@ -730,6 +954,12 @@ extension BrowserTab: WKNavigationDelegate {
             return
         }
         refreshControl?.endRefreshing()
+        if let original = pendingHTTPSUpgrade {
+            // The https:// attempt failed: ask before downgrading instead of showing a raw error.
+            pendingHTTPSUpgrade = nil
+            insecureBlockedURL = original
+            return
+        }
         lastErrorMessage = error.localizedDescription
     }
 }

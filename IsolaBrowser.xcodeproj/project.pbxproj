@@ -12,6 +12,8 @@
 		B00000030000000000000001 /* ProfileIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000030000000000000001 /* ProfileIdentity.swift */; };
 		B00000040000000000000001 /* BrowserTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000040000000000000001 /* BrowserTab.swift */; };
 		B00000050000000000000001 /* TrackerBlocker.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000050000000000000001 /* TrackerBlocker.swift */; };
+		B000000320000000000000001 /* BrowserProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000320000000000000001 /* BrowserProxy.swift */; };
+		B000000310000000000000001 /* PageTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000310000000000000001 /* PageTranslator.swift */; };
 		B00000060000000000000001 /* IsolationTestPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000060000000000000001 /* IsolationTestPage.swift */; };
 		B00000070000000000000001 /* TabManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000070000000000000001 /* TabManager.swift */; };
 		B00000080000000000000001 /* BrowserRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000080000000000000001 /* BrowserRootView.swift */; };
@@ -46,6 +48,8 @@
 		F00000030000000000000001 /* ProfileIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileIdentity.swift; sourceTree = "<group>"; };
 		F00000040000000000000001 /* BrowserTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserTab.swift; sourceTree = "<group>"; };
 		F00000050000000000000001 /* TrackerBlocker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerBlocker.swift; sourceTree = "<group>"; };
+		F000000320000000000000001 /* BrowserProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserProxy.swift; sourceTree = "<group>"; };
+		F000000310000000000000001 /* PageTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageTranslator.swift; sourceTree = "<group>"; };
 		F00000060000000000000001 /* IsolationTestPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IsolationTestPage.swift; sourceTree = "<group>"; };
 		F00000070000000000000001 /* TabManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabManager.swift; sourceTree = "<group>"; };
 		F00000080000000000000001 /* BrowserRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserRootView.swift; sourceTree = "<group>"; };
@@ -122,6 +126,8 @@
 			isa = PBXGroup;
 			children = (
 				F00000050000000000000001 /* TrackerBlocker.swift */,
+				F000000320000000000000001 /* BrowserProxy.swift */,
+				F000000310000000000000001 /* PageTranslator.swift */,
 				F00000060000000000000001 /* IsolationTestPage.swift */,
 				F00000220000000000000001 /* OverlayBypassScript.swift */,
 			);
@@ -276,6 +282,8 @@
 				B00000030000000000000001 /* ProfileIdentity.swift in Sources */,
 				B00000040000000000000001 /* BrowserTab.swift in Sources */,
 				B00000050000000000000001 /* TrackerBlocker.swift in Sources */,
+				B000000320000000000000001 /* BrowserProxy.swift in Sources */,
+				B000000310000000000000001 /* PageTranslator.swift in Sources */,
 				B00000060000000000000001 /* IsolationTestPage.swift in Sources */,
 				B00000070000000000000001 /* TabManager.swift in Sources */,
 				B00000080000000000000001 /* BrowserRootView.swift in Sources */,

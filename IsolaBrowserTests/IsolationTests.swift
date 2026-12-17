@@ -109,14 +109,48 @@ final class IsolationTests: XCTestCase {
         XCTAssertEqual(cleaned.absoluteString, "https://example.com/article?id=42")
     }
 
-    func testTranslationURLWrapsPageAndSkipsNonWeb() throws {
-        let page = try XCTUnwrap(URL(string: "https://example.com/a?b=1"))
-        let url = try XCTUnwrap(BrowserTab.translationURL(for: page, targetLanguage: "ru"))
-        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        XCTAssertEqual(url.host, "translate.google.com")
-        XCTAssertEqual(items.first { $0.name == "tl" }?.value, "ru")
-        XCTAssertEqual(items.first { $0.name == "u" }?.value, page.absoluteString)
-        XCTAssertNil(BrowserTab.translationURL(for: try XCTUnwrap(URL(string: "isola://isolation-test"))))
+    func testGoogleTranslateResponseParsing() {
+        let batch = Data(#"[["Привет","en"],["Мир","en"]]"#.utf8)
+        XCTAssertEqual(PageTranslator.parseBatchResponse(batch, expected: 2), ["Привет", "Мир"])
+
+        let plain = Data(#"["Привет","Мир"]"#.utf8)
+        XCTAssertEqual(PageTranslator.parseBatchResponse(plain, expected: 2), ["Привет", "Мир"])
+
+        let singleWithLang = Data(#"["Привет","en"]"#.utf8)
+        XCTAssertEqual(PageTranslator.parseBatchResponse(singleWithLang, expected: 1), ["Привет"])
+
+        XCTAssertNil(PageTranslator.parseBatchResponse(batch, expected: 3), "Count mismatch must fall back")
+
+        let single = Data(#"[[["Привет, ","Hello, ",null],["мир","world",null]],null,"en"]"#.utf8)
+        XCTAssertEqual(PageTranslator.parseSingleResponse(single), "Привет, мир")
+
+        XCTAssertEqual(PageTranslator.decodeEntities("Tom &amp; Jerry&#39;s"), "Tom & Jerry's")
+    }
+
+    func testLanguageDetection() {
+        let english = "The quick brown fox jumps over the lazy dog while the weather stays calm and sunny today."
+        XCTAssertEqual(PageTranslator.detectLanguage(sample: english, htmlLang: ""), "en")
+        XCTAssertEqual(PageTranslator.detectLanguage(sample: "hi", htmlLang: "de-DE"), "de")
+        XCTAssertNil(PageTranslator.detectLanguage(sample: "", htmlLang: ""))
+        XCTAssertTrue(PageTranslator.isSameLanguage("zh-CN", "zh"))
+    }
+
+    func testSearchURLEncodesReservedCharacters() throws {
+        let url = try XCTUnwrap(SearchEngine.duckDuckGo.makeSearchURL(for: "a&b c+d"))
+        XCTAssertEqual(url.absoluteString, "https://duckduckgo.com/?q=a%26b%20c%2Bd")
+        XCTAssertNotNil(SearchEngine.yandex.makeSearchURL(for: "погода"))
+        XCTAssertTrue(SearchEngine.isValidTemplate("https://example.com/s?q=%s"))
+        XCTAssertFalse(SearchEngine.isValidTemplate("https://example.com/s?q="))
+        XCTAssertFalse(SearchEngine.isValidTemplate("javascript:alert(%s)"))
+    }
+
+    func testProxyConfigurationValidation() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("Proxy needs iOS 17") }
+        XCTAssertNotNil(BrowserProxy.makeConfiguration(kind: .socks5, host: "127.0.0.1", port: 1080, username: "", password: "", strict: true))
+        XCTAssertNotNil(BrowserProxy.makeConfiguration(kind: .http, host: "proxy.example.com", port: 8080, username: "u", password: "p", strict: false))
+        XCTAssertNil(BrowserProxy.makeConfiguration(kind: .socks5, host: "", port: 1080, username: "", password: "", strict: true))
+        XCTAssertNil(BrowserProxy.makeConfiguration(kind: .socks5, host: "h.com", port: 0, username: "", password: "", strict: true))
+        XCTAssertNil(BrowserProxy.makeConfiguration(kind: .socks5, host: "h.com", port: 70000, username: "", password: "", strict: true))
     }
 
     func testQuickLinksStorageAndNormalization() {
@@ -130,5 +164,20 @@ final class IsolationTests: XCTestCase {
         XCTAssertNil(QuickLink.normalizedURL("not a site"))
         XCTAssertNil(QuickLink.normalizedURL("javascript://alert.com"))
         XCTAssertNil(QuickLink.normalizedURL("hello"))
+    }
+
+    func testNativePlayerCookiesStaySameSite() {
+        XCTAssertTrue(BrowserTab.isSameSite("video.cdn.example.com", "www.example.com"))
+        XCTAssertTrue(BrowserTab.isSameSite("a.bbc.co.uk", "www.bbc.co.uk"))
+        XCTAssertFalse(BrowserTab.isSameSite("evil.com", "bank.com"))
+        XCTAssertFalse(BrowserTab.isSameSite("example.com.evil.net", "example.com"))
+        XCTAssertFalse(BrowserTab.isSameSite("evil.co.uk", "bbc.co.uk"))
+        XCTAssertFalse(BrowserTab.isSameSite("", "example.com"))
+    }
+
+    func testHTTPSOnlyUpgrade() {
+        XCTAssertEqual(BrowserTab.httpsVersion(of: URL(string: "http://example.com:80/a?b=1")!)?.absoluteString, "https://example.com/a?b=1")
+        XCTAssertEqual(BrowserTab.httpsVersion(of: URL(string: "http://example.com:8080/")!)?.absoluteString, "https://example.com:8080/")
+        XCTAssertNil(BrowserTab.httpsVersion(of: URL(string: "https://example.com")!))
     }
 }

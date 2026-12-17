@@ -1,55 +1,52 @@
 import Foundation
 import WebKit
 
-/// Client-side JS protection injected into each isolated tab:
-/// 1. Detects and removes intrusive "Buffering... please download the app" / "Open in app" overlays
-///    that sit on top of HTML5 `<video>` players and artificially block or pause playback.
-/// 2. Restores native `<video>` controls and prevents overlay scripts from forcing `pause()`.
-/// 3. Passively captures active video stream URLs (`.m3u8`, `.mp4`, `.webm`, `.mov`) so the user
-///    can launch the stream directly in iOS's hardware-accelerated native `AVPlayer` with zero lag.
+/// The browser's own scripts live in a separate JavaScript world: they share the page's DOM
+/// but not its globals, so a site can neither read them, override the functions they call,
+/// nor post fake messages to their native handlers.
+enum IsolaScriptWorld {
+    static let world = WKContentWorld.world(name: "isola")
+}
+
+/// Client-side helpers injected into each isolated tab:
+/// 1. `mediaHookScript` (page world, it must wrap the page's own `fetch`/XHR) passively captures
+///    stream URLs (`.m3u8`, `.mp4`, …) for the native AVPlayer. The page can forge these reports,
+///    so the native side validates every URL before use.
+/// 2. `overlayScript` (isolated world) removes "Download the app / Buffering…" nag overlays.
 enum OverlayBypassScript {
     static let mediaMessageHandlerName = "isolaMediaDetected"
 
-    static func makeUserScript(antiOverlayEnabled: Bool) -> WKUserScript {
+    static func mediaHookScript() -> WKUserScript {
         let source = """
         (function() {
-          if (window.__isolaInjected) return;
-          window.__isolaInjected = true;
-
-          const ANTI_OVERLAY = \(antiOverlayEnabled ? "true" : "false");
-          const reportedURLs = new Set();
+          if (window.__isolaMediaHook) return;
+          Object.defineProperty(window, '__isolaMediaHook', { value: true });
+          var post = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(mediaMessageHandlerName);
+          if (!post) return;
+          var reported = new Set();
 
           function reportMedia(url) {
             if (!url || typeof url !== 'string') return;
-            const trimmed = url.trim();
-            if (!trimmed || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return;
-            if (!/\\.(m3u8|mp4|m4v|mov|webm)(\\?|#|$)/i.test(trimmed) && !trimmed.includes('m3u8')) return;
+            var trimmed = url.trim();
+            if (!trimmed || trimmed.indexOf('blob:') === 0 || trimmed.indexOf('data:') === 0) return;
+            if (!/\\.(m3u8|mp4|m4v|mov|webm)(\\?|#|$)/i.test(trimmed) && trimmed.indexOf('m3u8') === -1) return;
             try {
-              const abs = new URL(trimmed, window.location.href).href;
-              if (reportedURLs.has(abs)) return;
-              reportedURLs.add(abs);
-              if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(mediaMessageHandlerName)) {
-                window.webkit.messageHandlers.\(mediaMessageHandlerName).postMessage({
-                  url: abs,
-                  referer: window.location.href
-                });
-              }
+              var abs = new URL(trimmed, window.location.href).href;
+              if (reported.has(abs)) return;
+              reported.add(abs);
+              post.postMessage({ url: abs });
             } catch (e) {}
           }
 
-          // 1. Passively detect HLS / MP4 streams requested by web players
-          const origFetch = window.fetch;
+          var origFetch = window.fetch;
           if (typeof origFetch === 'function') {
-            window.fetch = function(input, init) {
-              try {
-                const u = typeof input === 'string' ? input : (input && input.url);
-                reportMedia(u);
-              } catch (e) {}
+            window.fetch = function(input) {
+              try { reportMedia(typeof input === 'string' ? input : (input && input.url)); } catch (e) {}
               return origFetch.apply(this, arguments);
             };
           }
 
-          const origOpen = XMLHttpRequest.prototype.open;
+          var origOpen = XMLHttpRequest.prototype.open;
           if (typeof origOpen === 'function') {
             XMLHttpRequest.prototype.open = function(method, url) {
               try { reportMedia(url); } catch (e) {}
@@ -57,22 +54,24 @@ enum OverlayBypassScript {
             };
           }
 
-          function scanVideos() {
-            const videos = document.querySelectorAll('video');
-            videos.forEach(function(v) {
+          setInterval(function() {
+            document.querySelectorAll('video').forEach(function(v) {
               reportMedia(v.currentSrc || v.src);
-              v.querySelectorAll('source').forEach(function(s) {
-                reportMedia(s.src);
-              });
-              // Never force native `controls` / display on the <video>: sites draw their own
-              // player UI, and forcing ours on top produced a doubled player.
+              v.querySelectorAll('source').forEach(function(s) { reportMedia(s.src); });
             });
-          }
+          }, 2000);
+        })();
+        """
+        return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+    }
 
-          if (!ANTI_OVERLAY) {
-            setInterval(scanVideos, 2000);
-            return;
-          }
+    /// Nil when the user turned the overlay remover off.
+    static func overlayScript(enabled: Bool) -> WKUserScript? {
+        guard enabled else { return nil }
+        let source = """
+        (function() {
+          if (window.__isolaOverlay) return;
+          window.__isolaOverlay = true;
 
           // 2. Anti-"Download the app / Buffering..." overlay remover
           const NAG_PATTERNS = [
@@ -117,7 +116,6 @@ enum OverlayBypassScript {
           }
 
           function sweepOverlays() {
-            scanVideos();
             let removedAny = false;
             const candidates = document.querySelectorAll('div, section, aside, dialog, span, a');
             for (let i = 0; i < candidates.length; i++) {
@@ -165,26 +163,27 @@ enum OverlayBypassScript {
           }
         })();
         """
-
         return WKUserScript(
             source: source,
             injectionTime: .atDocumentStart,
-            forMainFrameOnly: false
+            forMainFrameOnly: false,
+            in: IsolaScriptWorld.world
         )
     }
 
     /// Pauses every in-page video so it doesn't keep playing under the native player.
     static let pauseAllMediaJS = "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}}); 0"
 
-    /// On-demand JS query to extract the best playable media URL currently on the page.
+    /// Best playable media URL currently on the page (run in the isolated world).
     static let extractActiveMediaJS = """
     (function() {
-      const videos = Array.from(document.querySelectorAll('video'));
-      for (const v of videos) {
-        const src = v.currentSrc || v.src;
-        if (src && !src.startsWith('blob:') && !src.startsWith('data:')) return src;
-        const sourceEl = v.querySelector('source[src]');
-        if (sourceEl && sourceEl.src && !sourceEl.src.startsWith('blob:')) return sourceEl.src;
+      var videos = Array.from(document.querySelectorAll('video'));
+      for (var i = 0; i < videos.length; i++) {
+        var v = videos[i];
+        var src = v.currentSrc || v.src;
+        if (src && src.indexOf('blob:') !== 0 && src.indexOf('data:') !== 0) return src;
+        var sourceEl = v.querySelector('source[src]');
+        if (sourceEl && sourceEl.src && sourceEl.src.indexOf('blob:') !== 0) return sourceEl.src;
       }
       return '';
     })();

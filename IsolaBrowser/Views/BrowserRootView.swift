@@ -26,6 +26,7 @@ struct BrowserRootView: View {
                 ActiveTabHostView(
                     tab: tab,
                     tabManager: tabManager,
+                    settings: tabManager.settings,
                     addressText: $addressText,
                     isEditingAddress: $isEditingAddress,
                     addressFocus: $addressFocus,
@@ -64,6 +65,7 @@ struct BrowserRootView: View {
         }
         .animation(.isolaBouncy, value: tabManager.burnToastMessage)
         .preferredColorScheme((AppTheme(rawValue: themeRaw) ?? .system).colorScheme)
+        .onDeviceTranslationHost(tabManager.translator.onDevice)
         .sheet(isPresented: $showTabSwitcher) {
             TabSwitcherView(tabManager: tabManager)
                 .presentationDragIndicator(.visible)
@@ -88,6 +90,10 @@ struct BrowserRootView: View {
                 settings: tabManager.settings,
                 onSettingsChanged: {
                     tabManager.syncSettingsToAllTabs()
+                },
+                onOpenURL: { url in
+                    showSettings = false
+                    tabManager.createIsolatedTab(url: url, activate: true)
                 }
             )
         }
@@ -178,6 +184,7 @@ struct BrowserRootView: View {
 private struct ActiveTabHostView: View {
     @ObservedObject var tab: BrowserTab
     @ObservedObject var tabManager: TabManager
+    @ObservedObject var settings: PrivacySettings
 
     @Binding var addressText: String
     @Binding var isEditingAddress: Bool
@@ -260,15 +267,28 @@ private struct ActiveTabHostView: View {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
+                if let insecure = tab.insecureBlockedURL {
+                    insecureBanner(insecure)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                if let language = tab.translationOffer, !tab.isShowingStartPage {
+                    translationOfferBanner(language)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 Spacer(minLength: 0)
             }
             .animation(.isolaSnappy, value: showFindInPage)
             .animation(.isolaSnappy, value: tab.lastErrorMessage)
+            .animation(.isolaSnappy, value: tab.translationOffer)
+            .animation(.isolaSnappy, value: tab.insecureBlockedURL)
 
             BottomToolbarView(
                 tab: tab,
                 tabCount: tabManager.tabs.count,
                 accent: accent,
+                isProxyActive: settings.isProxyActive,
                 isCollapsed: isToolbarCollapsed,
                 addressText: $addressText,
                 isEditingAddress: $isEditingAddress,
@@ -348,6 +368,99 @@ private struct ActiveTabHostView: View {
                 tabManager.showToast("Видеопоток на странице ещё не обнаружен — нажмите Play на видео")
             }
         }
+    }
+
+    private func insecureBanner(_ url: URL) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.slash.fill")
+                    .font(.title3)
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Нет защищённого соединения")
+                        .font(.subheadline.weight(.semibold))
+                    Text("\(url.host ?? "Сайт") не поддерживает HTTPS. Всё, что вы введёте, можно перехватить.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 10) {
+                Button {
+                    Haptics.tap()
+                    tab.dismissInsecureWarning()
+                    if tab.canGoBack { tab.goBack() }
+                } label: {
+                    Text("Не открывать")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Color(.systemBackground))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(accent, in: Capsule())
+                }
+                .buttonStyle(PressScaleStyle(scale: 0.95))
+                Button {
+                    Haptics.warning()
+                    tab.openInsecureAnyway()
+                } label: {
+                    Text("Открыть по HTTP")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(Color.orange.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(PressScaleStyle(scale: 0.95))
+            }
+        }
+        .padding(14)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: Color.orange.opacity(0.12))
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+    }
+
+    private func translationOfferBanner(_ language: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "character.bubble.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Перевести страницу?")
+                    .font(.footnote.weight(.semibold))
+                Text("\(TranslationLanguages.name(for: language)) → \(TranslationLanguages.name(for: settings.translationTarget))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button {
+                Haptics.tap()
+                tab.translatePage()
+            } label: {
+                Text("Перевести")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color(.systemBackground))
+                    .padding(.horizontal, 14)
+                    .frame(height: 32)
+                    .background(accent, in: Capsule())
+            }
+            .buttonStyle(PressScaleStyle())
+            Button {
+                tab.dismissTranslationOffer()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(PressScaleStyle())
+            .accessibilityLabel("Не переводить")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .glassSurface(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
     }
 
     private func errorBanner(_ message: String) -> some View {

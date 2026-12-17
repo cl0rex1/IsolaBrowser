@@ -1,46 +1,128 @@
 import Foundation
+import Network
 import SwiftUI
 
 enum SearchEngine: String, CaseIterable, Identifiable, Codable {
     case duckDuckGo = "DuckDuckGo"
     case startpage = "Startpage"
     case brave = "Brave Search"
+    case leta = "Mullvad Leta"
+    case qwant = "Qwant"
+    case ecosia = "Ecosia"
+    case mojeek = "Mojeek"
     case kagi = "Kagi"
     case google = "Google"
+    case bing = "Bing"
+    case yandex = "Яндекс"
+    case perplexity = "Perplexity"
+    case custom = "Своя"
+
+    static let customTemplateKey = "isola.customSearchTemplate"
 
     var id: String { rawValue }
 
+    /// Short note shown in settings.
+    var note: String {
+        switch self {
+        case .duckDuckGo, .startpage, .brave, .leta, .mojeek: return "Не следит"
+        case .qwant: return "Европейский, не следит"
+        case .ecosia: return "Сажает деревья"
+        case .kagi: return "Платный, нужен вход"
+        case .google, .bing, .yandex: return "Собирает данные"
+        case .perplexity: return "Ответы ИИ"
+        case .custom: return "Свой адрес с %s"
+        }
+    }
+
+    /// `%s` marks where the encoded query goes.
     var searchURLTemplate: String {
         switch self {
-        case .duckDuckGo:
-            return "https://duckduckgo.com/?q=%@"
-        case .startpage:
-            return "https://www.startpage.com/sp/search?query=%@"
-        case .brave:
-            return "https://search.brave.com/search?q=%@"
-        case .kagi:
-            return "https://kagi.com/search?q=%@"
-        case .google:
-            return "https://www.google.com/search?q=%@"
+        case .duckDuckGo: return "https://duckduckgo.com/?q=%s"
+        case .startpage: return "https://www.startpage.com/sp/search?query=%s"
+        case .brave: return "https://search.brave.com/search?q=%s"
+        case .leta: return "https://leta.mullvad.net/search?q=%s"
+        case .qwant: return "https://www.qwant.com/?q=%s"
+        case .ecosia: return "https://www.ecosia.org/search?q=%s"
+        case .mojeek: return "https://www.mojeek.com/search?q=%s"
+        case .kagi: return "https://kagi.com/search?q=%s"
+        case .google: return "https://www.google.com/search?q=%s"
+        case .bing: return "https://www.bing.com/search?q=%s"
+        case .yandex: return "https://yandex.ru/search/?text=%s"
+        case .perplexity: return "https://www.perplexity.ai/search?q=%s"
+        case .custom:
+            let stored = UserDefaults.standard.string(forKey: Self.customTemplateKey) ?? ""
+            return Self.isValidTemplate(stored) ? stored : SearchEngine.duckDuckGo.searchURLTemplate
         }
     }
 
-    var homeURL: URL {
-        switch self {
-        case .duckDuckGo: return URL(string: "https://duckduckgo.com")!
-        case .startpage: return URL(string: "https://www.startpage.com")!
-        case .brave: return URL(string: "https://search.brave.com")!
-        case .kagi: return URL(string: "https://kagi.com")!
-        case .google: return URL(string: "https://www.google.com")!
-        }
+    static func isValidTemplate(_ template: String) -> Bool {
+        let t = template.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.contains("%s"),
+              let url = URL(string: t.replacingOccurrences(of: "%s", with: "test")),
+              let scheme = url.scheme?.lowercased() else { return false }
+        return ["http", "https"].contains(scheme) && url.host != nil
     }
+
+    /// Characters that must be escaped inside a query value (`&`, `+`, `=`… would break the URL).
+    private static let queryValueAllowed: CharacterSet = {
+        var set = CharacterSet.urlQueryAllowed
+        set.remove(charactersIn: "&+=?#/")
+        return set
+    }()
 
     func makeSearchURL(for query: String) -> URL? {
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: Self.queryValueAllowed) else {
             return nil
         }
-        return URL(string: String(format: searchURLTemplate, encoded))
+        return URL(string: searchURLTemplate.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "%s", with: encoded))
     }
+}
+
+enum TranslationEngine: String, CaseIterable, Identifiable {
+    case google = "Google"
+    case onDevice = "На устройстве"
+
+    var id: String { rawValue }
+
+    /// Private by default: on-device when the system supports it.
+    static var defaultEngine: TranslationEngine { onDeviceAvailable ? .onDevice : .google }
+
+    /// Apple's on-device Translation framework needs iOS 18.
+    static var onDeviceAvailable: Bool {
+        if #available(iOS 18.0, *) { return true }
+        return false
+    }
+}
+
+/// Target languages offered for page translation (Google codes; Apple accepts the same identifiers).
+enum TranslationLanguages {
+    static let codes = [
+        "ru", "en", "uk", "be", "kk", "uz", "de", "fr", "es", "it", "pt", "pl",
+        "tr", "ar", "he", "hi", "zh-CN", "ja", "ko", "vi", "id", "th"
+    ]
+
+    static func name(for code: String) -> String {
+        let name = Locale.current.localizedString(forIdentifier: code) ?? code
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    /// Device language if we support it, otherwise English.
+    static var deviceDefault: String {
+        let preferred = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "en"
+        if preferred == "zh" { return "zh-CN" }
+        return codes.contains(preferred) ? preferred : "en"
+    }
+}
+
+enum ProxyKind: String, CaseIterable, Identifiable {
+    case https = "HTTPS (TLS)"
+    case http = "HTTP"
+    case socks5 = "SOCKS5"
+
+    var id: String { rawValue }
+
+    /// Plain HTTP / SOCKS5 send the proxy login unencrypted (sites themselves stay HTTPS).
+    var encryptsProxyLogin: Bool { self == .https }
 }
 
 enum AppTheme: String, CaseIterable, Identifiable {
@@ -155,6 +237,66 @@ final class PrivacySettings: ObservableObject {
     // Appearance
     @AppStorage("isola.theme") var themeRaw: String = AppTheme.system.rawValue
     @AppStorage("isola.accent") var accentRaw: String = AccentChoice.mono.rawValue
+
+    // Translation
+    @AppStorage("isola.translate.engine") var translationEngineRaw: String = TranslationEngine.defaultEngine.rawValue
+    @AppStorage("isola.translate.target") var translationTarget: String = TranslationLanguages.deviceDefault
+    @AppStorage("isola.translate.auto") var autoTranslate: Bool = false
+    @AppStorage("isola.translate.offer") var offerTranslation: Bool = true
+
+    // Security
+    @AppStorage("isola.httpsOnly") var httpsOnlyMode: Bool = true
+    @AppStorage("isola.blockThirdPartyKeyboards") var blockThirdPartyKeyboards: Bool = true
+    @AppStorage("isola.appLock") var appLockEnabled: Bool = false
+
+    // Pages
+    @AppStorage("isola.pageZoom") var pageZoomPercent: Int = 100
+    @AppStorage("isola.alwaysDesktop") var alwaysDesktopMode: Bool = false
+
+    // Browser proxy (iOS 17+). Password lives in the Keychain, never in UserDefaults.
+    @AppStorage("isola.proxy.enabled") var proxyEnabled: Bool = false
+    @AppStorage("isola.proxy.kind") var proxyKindRaw: String = ProxyKind.https.rawValue
+    @AppStorage("isola.proxy.host") var proxyHost: String = ""
+    @AppStorage("isola.proxy.port") var proxyPort: Int = 1080
+    @AppStorage("isola.proxy.username") var proxyUsername: String = ""
+    @AppStorage("isola.proxy.strict") var proxyStrict: Bool = true
+
+    var translationEngine: TranslationEngine {
+        let engine = TranslationEngine(rawValue: translationEngineRaw) ?? .google
+        return engine == .onDevice && !TranslationEngine.onDeviceAvailable ? .google : engine
+    }
+
+    var proxyKind: ProxyKind { ProxyKind(rawValue: proxyKindRaw) ?? .https }
+
+    var proxyPassword: String {
+        get { Keychain.read(account: BrowserProxy.passwordAccount) ?? "" }
+        set {
+            objectWillChange.send()
+            Keychain.write(newValue, account: BrowserProxy.passwordAccount)
+        }
+    }
+
+    /// True when a usable proxy is configured and this iOS can apply it.
+    var isProxyActive: Bool {
+        guard proxyEnabled, #available(iOS 17.0, *) else { return false }
+        return BrowserProxy.makeConfiguration(
+            kind: proxyKind, host: proxyHost, port: proxyPort,
+            username: proxyUsername, password: "", strict: proxyStrict
+        ) != nil
+    }
+
+    /// Proxy list for a tab's data store; empty when the proxy is off or incomplete.
+    @available(iOS 17.0, *)
+    func proxyConfigurations() -> [ProxyConfiguration] {
+        guard proxyEnabled,
+              let configuration = BrowserProxy.makeConfiguration(
+                kind: proxyKind, host: proxyHost, port: proxyPort,
+                username: proxyUsername, password: proxyPassword, strict: proxyStrict
+              ) else {
+            return []
+        }
+        return [configuration]
+    }
 
     var theme: AppTheme { AppTheme(rawValue: themeRaw) ?? .system }
     var accent: AccentChoice { AccentChoice(rawValue: accentRaw) ?? .mono }
