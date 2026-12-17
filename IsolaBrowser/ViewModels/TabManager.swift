@@ -35,6 +35,9 @@ final class TabManager: ObservableObject {
         // Always start with one clean, isolated tab.
         let initial = createIsolatedTab(activate: true)
         self.activeTabID = initial.id
+        translator.onNotice = { [weak self] message in
+            self?.showToast(message)
+        }
 
         // Compile content blocker rules in background and apply to open tabs once ready.
         Task {
@@ -170,6 +173,7 @@ final class TabManager: ObservableObject {
 
     /// Applies updated privacy settings across all currently open tabs.
     func syncSettingsToAllTabs() {
+        translator.resetEngineState()
         Task {
             let ruleList = await trackerBlocker.compileIfNeeded()
             let shouldBlock = settings.trackerBlockerEnabled || settings.turboSpeedModeEnabled

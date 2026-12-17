@@ -143,8 +143,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
     private func installTranslateHandler(on controller: WKUserContentController) {
         controller.removeScriptMessageHandler(forName: PageTranslateScript.handlerName, contentWorld: IsolaScriptWorld.world)
         let proxy = WeakScriptMessageProxy { [weak self] message in
+            // The handler exists only in the isolated world, so page scripts can't reach it.
             guard message.frameInfo.isMainFrame,
-                  message.world == IsolaScriptWorld.world,
                   let body = message.body as? [String: Any] else { return }
             Task { @MainActor [weak self] in
                 self?.handleTranslateMessage(body)
@@ -444,7 +444,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable {
                 let batch = self.translationQueue.removeFirst()
                 guard let translator = self.translator else { break }
                 do {
-                    let translated = try await translator.translate(batch.texts)
+                    let translated = try await translator.translate(batch.texts, source: self.pageLanguage ?? self.stickySourceLanguage)
                     guard !Task.isCancelled, self.translationState != .idle,
                           let js = PageTranslateScript.applyJS(batchID: batch.id, texts: translated) else { break }
                     self.runIsolated(js)

@@ -15,17 +15,23 @@ final class PageTranslator {
     enum TranslatorError: LocalizedError {
         case badResponse
         case onDeviceUnavailable
+        case onDeviceTimeout
 
         var errorDescription: String? {
             switch self {
             case .badResponse: return "Сервис перевода не ответил"
             case .onDeviceUnavailable: return "Перевод на устройстве недоступен"
+            case .onDeviceTimeout: return "нет ответа"
             }
         }
     }
 
     let settings: PrivacySettings
     let onDevice = OnDeviceTranslationBridge()
+    /// Shows a short notice to the user (wired to the app toast).
+    var onNotice: ((String) -> Void)?
+    /// Set once the on-device engine fails in this run; later batches go straight to Google.
+    private var onDeviceFailed = false
 
     /// Translation requests never carry the tab's cookies or identity.
     private let session = URLSession(configuration: .ephemeral)
@@ -36,14 +42,26 @@ final class PageTranslator {
 
     var targetLanguage: String { settings.translationTarget }
 
-    func translate(_ texts: [String]) async throws -> [String] {
+    /// `source` is the page language detected on the device; nil lets the engine guess.
+    func translate(_ texts: [String], source: String?) async throws -> [String] {
         guard !texts.isEmpty else { return [] }
-        switch settings.translationEngine {
-        case .google:
-            return try await translateWithGoogle(texts, target: targetLanguage)
-        case .onDevice:
-            return try await onDevice.translate(texts, target: targetLanguage)
+        if settings.translationEngine == .onDevice, !onDeviceFailed {
+            do {
+                return try await onDevice.translate(texts, source: source, target: targetLanguage)
+            } catch {
+                if Task.isCancelled { throw error }
+                // Language pack declined / unsupported pair / engine hung: fall back so the page
+                // still gets translated, and say so once.
+                onDeviceFailed = true
+                onNotice?("Перевод на устройстве недоступен (\(error.localizedDescription)) — перевожу через Google")
+            }
         }
+        return try await translateWithGoogle(texts, target: targetLanguage)
+    }
+
+    /// Settings changed: give the on-device engine another chance.
+    func resetEngineState() {
+        onDeviceFailed = false
     }
 
     // MARK: - Google
@@ -185,22 +203,45 @@ final class PageTranslator {
 /// download a language the first time it's needed.
 @MainActor
 final class OnDeviceTranslationBridge: ObservableObject {
-    struct Job {
+    final class Job {
         let texts: [String]
-        let continuation: CheckedContinuation<[String], Error>
+        private var continuation: CheckedContinuation<[String], Error>?
+
+        init(texts: [String], continuation: CheckedContinuation<[String], Error>) {
+            self.texts = texts
+            self.continuation = continuation
+        }
+
+        /// First call wins: the session's answer and the timeout race for it.
+        @MainActor func finish(_ result: Result<[String], Error>) {
+            continuation?.resume(with: result)
+            continuation = nil
+        }
     }
 
-    /// Changing this restarts the session for the new language.
-    @Published private(set) var targetCode: String?
+    struct LanguagePair: Equatable {
+        let source: String?
+        let target: String
+    }
+
+    /// Changing this restarts the session for the new language pair.
+    @Published private(set) var pair: LanguagePair?
     private var pending: [Job] = []
     private var waiter: CheckedContinuation<Job, Never>?
 
-    func translate(_ texts: [String], target: String) async throws -> [String] {
+    func translate(_ texts: [String], source: String?, target: String) async throws -> [String] {
         guard TranslationEngine.onDeviceAvailable else { throw PageTranslator.TranslatorError.onDeviceUnavailable }
-        if targetCode != target { targetCode = target }
+        let wanted = LanguagePair(source: source, target: target)
+        if pair != wanted { pair = wanted }
         return try await withCheckedThrowingContinuation { continuation in
             let job = Job(texts: texts, continuation: continuation)
             Task { @MainActor in self.enqueue(job) }
+            // ponytail: fixed 90 s budget covers the one-time language download sheet;
+            // without it a session that never starts would leave the page "translating" forever.
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 90_000_000_000)
+                job.finish(.failure(PageTranslator.TranslatorError.onDeviceTimeout))
+            }
         }
     }
 
@@ -252,14 +293,21 @@ private struct OnDeviceTranslationHost: ViewModifier {
                                 output[index] = response.targetText
                             }
                         }
-                        job.continuation.resume(returning: output)
+                        await job.finish(.success(output))
                     } catch {
-                        job.continuation.resume(throwing: error)
+                        await job.finish(.failure(error))
                     }
                 }
             }
-            .onChange(of: bridge.targetCode) { code in
-                configuration = code.map { TranslationSession.Configuration(source: nil, target: Locale.Language(identifier: $0)) }
+            .onChange(of: bridge.pair) { pair in
+                // Passing the detected source language avoids "unable to identify language"
+                // errors on short batches and lets iOS offer the right language download.
+                configuration = pair.map {
+                    TranslationSession.Configuration(
+                        source: $0.source.map { Locale.Language(identifier: $0) },
+                        target: Locale.Language(identifier: $0.target)
+                    )
+                }
             }
     }
 }
