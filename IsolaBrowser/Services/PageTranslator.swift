@@ -242,7 +242,7 @@ final class TranslationCache: ObservableObject {
     }
 
     /// Application Support, not Caches: iOS may purge Caches when storage runs low.
-    static var defaultFileURL: URL {
+    nonisolated static var defaultFileURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var url = dir.appendingPathComponent("isola-translations.json")
